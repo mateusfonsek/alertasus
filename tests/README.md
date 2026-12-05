@@ -106,3 +106,28 @@ Variáveis: `ALVO_URL`, `TAXA_META` (500), `TAXA_MAX` (700), `UNIDADES` (50) e `
 - `http_reqs{scenario:patamar}`: a taxa efetiva; deve ficar perto de 500/s;
 - `dropped_iterations` maior que zero: o k6 não conseguiu gerar a carga pedida, e a medição não vale para a meta. Aumente `maxVUs` ou rode o k6 em outra máquina;
 - `checks{scenario:patamar}` abaixo de 99%: veja quais códigos voltaram (`503` indica broker sem fila ou fora do ar).
+
+### T6 — Isolamento por unidade
+
+Meta: com `unidade-001` a 200 req/s e as outras 49 unidades em ritmo normal, a abusiva recebe `429` e as demais mantêm o p95. O script [`load/isolamento.js`](load/isolamento.js) roda dois cenários `constant-arrival-rate` por 60 s: `normais` (`unidade-002..050` em rodízio, 245/s no total, cerca de 5/s por unidade, abaixo do limite de 20/s) e `abusiva` (`unidade-001`, 200/s). Passa pelo Kong, então exige o ambiente de integração no ar, os tokens gerados (`python3 scripts/gerar_tokens.py`) e uma fila temporária ligada à exchange `notificacoes` (use `x-max-length` com `x-overflow: drop-head`).
+
+Duas execuções em sequência, na mesma máquina: a linha de base (sem a abusiva) e a execução com a abusiva. O `tokens.json` precisa ser legível pelo usuário do container (o `--user` abaixo roda o k6 com o seu uid; se o arquivo for `0600` de outro dono, copie-o para uma pasta legível).
+
+```bash
+for run in "t6-linha-de-base 1" "t6-isolamento 0"; do set -- $run
+docker run --rm --user "$(id -u):$(id -g)" --network alertasus_alertasus-net \
+  -v "$PWD/tests/load:/scripts" -v "$PWD/gateway:/gateway:ro" -v "$PWD/docs/testes/dados:/dados" \
+  -e ALVO_URL=http://kong:8000 -e TOKENS_ARQUIVO=/gateway/tokens.json -e SEM_ABUSIVA=$2 \
+  grafana/k6:0.54.0 run --quiet --summary-export /dados/$1.json /scripts/isolamento.js | tee docs/testes/dados/$1.txt
+done
+```
+
+Variáveis: `TAXA_NORMAIS` (245), `TAXA_ABUSIVA` (200), `DURACAO` (60s), `SEM_ABUSIVA` (`1` desliga a abusiva), `VUS_NORMAIS` e `VUS_ABUSIVA` (400).
+
+**O que é avaliado:**
+
+- `http_req_duration{scenario:normais}` p(95) < 200 ms, comparado com a linha de base (p95 e p99);
+- `normais_429` com taxa 0 e `checks{scenario:normais}` em 100% (`202`);
+- `abusiva_429` > 0 (o limite foi aplicado) e `abusiva_202` por segundo perto de 20 (o limite do consumer);
+- `dropped_iterations` maior que zero invalida a medição; aumente `VUS_*`;
+- na linha de base o cenário abusivo não existe, então os thresholds dele não são avaliados.
