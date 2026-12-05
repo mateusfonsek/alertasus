@@ -27,9 +27,40 @@ Sem o ambiente no ar, os testes são **pulados** (não falham) e informam o moti
 | `test_requisicao_sem_identificacao_da_unidade_e_recusada` | Segurança | `401` |
 | `test_t4_caso_contado_uma_unica_vez_no_banco` | T4 | Uma linha em `casos`; pulado até a tabela existir (Frente 3) |
 
+### Modo Gateway e T8 (autenticação)
+
+Os testes de `test_t8_autenticacao.py` só rodam com `GATEWAY_URL` definido; sem ele são pulados. Eles exigem o Kong no ar e os tokens gerados. A porta 8001 (Ingestão direta) vem do compose de desenvolvimento e é usada só para checar a prontidão, pois o Kong não expõe `/ready`.
+
+```bash
+cp .env.example .env            # e troque os segredos
+python scripts/gerar_tokens.py
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait rabbitmq redis ingestion kong
+
+set -a; . ./.env; set +a
+export RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@localhost:5672/"
+export INGESTAO_URL=http://localhost:8000 GATEWAY_URL=http://localhost:8000
+export INGESTAO_PRONTIDAO_URL=http://localhost:8001/ready
+export TOKENS_ARQUIVO=gateway/tokens.json UNIDADE_ESPERADA=unidade-010
+export TOKEN_UNIDADE=$(python -c "import json; print(json.load(open('gateway/tokens.json'))['unidade-010'])")
+pytest -v -rs tests/integration
+```
+
+`JWT_SEGREDO_MESTRE` (do `.env`) permite forjar tokens; sem ele, os casos de token forjado ou expirado são pulados. O CI roda os dois modos (direto e Gateway) e falha se algum teste do T8 for pulado.
+
+| Teste | Critério | O que verifica |
+|---|---|---|
+| `test_t8_sem_authorization_e_recusado` | T8 | Sem credencial: `401` |
+| `test_t8_bearer_malformado_e_recusado` | T8 | `Bearer abc` (não é JWT): `401` |
+| `test_t8_assinatura_com_outro_segredo_e_recusada` | T8 | JWT assinado com segredo alheio: `401` |
+| `test_t8_token_expirado_e_recusado` | T8 | Assinatura correta e `exp` no passado: `401` |
+| `test_t8_consumer_inexistente_e_recusado` | T8 | `iss` de unidade não cadastrada: `401` |
+| `test_t8_token_valido_de_unidade_e_aceito` | T8 | JWT de unidade válido: `202` |
+| `test_t8_token_do_painel_nao_pode_notificar` | T8 | Token do painel em `POST`: `403` (ACL) |
+| `test_t8_cabecalho_falso_de_consumer_e_sobrescrito` | T8 | `X-Consumer-Username` falso é ignorado: o evento sai com a unidade do JWT |
+
 Os eventos são observados por uma **fila espiã**: uma fila temporária ligada à exchange `notificacoes`. Como a exchange é fanout, ela recebe uma cópia sem interferir nas filas dos consumidores.
 
-Variáveis de ambiente: `INGESTAO_URL` (padrão `http://localhost:8001`), `RABBITMQ_URL`, `DATABASE_URL`. Quando o Gateway existir, defina `INGESTAO_URL` com a URL do Kong, `TOKEN_UNIDADE` com o JWT de uma unidade e `UNIDADE_ESPERADA` com o nome dela.
+Variáveis de ambiente: `INGESTAO_URL` (padrão `http://localhost:8001`), `RABBITMQ_URL`, `DATABASE_URL`. No modo Gateway, defina `INGESTAO_URL` com a URL do Kong, `TOKEN_UNIDADE` com o JWT de uma unidade, `UNIDADE_ESPERADA` com o nome dela e `INGESTAO_PRONTIDAO_URL` com a prontidão direta (padrão: `INGESTAO_URL` + `/ready`).
 
 ## Carga (k6)
 

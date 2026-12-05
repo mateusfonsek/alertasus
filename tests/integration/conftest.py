@@ -3,6 +3,10 @@
 Variáveis de ambiente (padrões apontam para as portas publicadas no host):
 
 - INGESTAO_URL: Ingestão (modo direto) ou Gateway (com TOKEN_UNIDADE)
+- INGESTAO_PRONTIDAO_URL: onde checar a prontidão da Ingestão (padrão:
+  INGESTAO_URL + /ready). No modo Gateway a rota /ready não é exposta pelo
+  Kong; aponte para a porta direta do compose de desenvolvimento
+  (http://localhost:8001/ready)
 - TOKEN_UNIDADE: JWT de uma unidade; se definido, usa o modo Gateway
 - UNIDADE_ESPERADA: unidade_id esperado no evento (padrão: unidade-teste)
 - RABBITMQ_URL, DATABASE_URL
@@ -23,6 +27,7 @@ RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://alertasus:alertasus@localhost:5
 DATABASE_URL = os.getenv(
     "DATABASE_URL", "postgresql://alertasus:alertasus@localhost:5432/alertasus"
 )
+INGESTAO_PRONTIDAO_URL = os.getenv("INGESTAO_PRONTIDAO_URL", f"{INGESTAO_URL}/ready")
 TOKEN_UNIDADE = os.getenv("TOKEN_UNIDADE")
 UNIDADE_ESPERADA = os.getenv("UNIDADE_ESPERADA", "unidade-teste")
 EXCHANGE = "notificacoes"
@@ -54,10 +59,11 @@ def nova_notificacao(**alteracoes) -> dict:
 def ingestao():
     with httpx.Client(base_url=INGESTAO_URL, timeout=10) as cliente:
         try:
-            resposta = cliente.get("/ready")
+            resposta = httpx.get(INGESTAO_PRONTIDAO_URL, timeout=10)
         except httpx.HTTPError:
             pytest.skip(
-                f"Ingestão fora do ar em {INGESTAO_URL}. Suba com: docker compose up -d"
+                f"Ingestão fora do ar em {INGESTAO_PRONTIDAO_URL}. "
+                "Suba com: docker compose up -d"
             )
         if resposta.status_code != 200:
             pytest.skip(f"Ingestão não está pronta: {resposta.text}")
