@@ -57,3 +57,131 @@ jobs:
 
       - name: Validate compose file
         run: docker compose config -q
+
+  integracao:
+    name: Integração (modo direto e Gateway)
+    runs-on: ubuntu-latest
+    needs: compose-validate
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: tests/integration/requirements.txt
+
+      - name: Criar .env com segredos aleatórios
+        run: |
+          cp .env.example .env
+          for chave in JWT_SEGREDO_MESTRE RABBITMQ_PASS POSTGRES_PASSWORD; do
+            valor=$(python -c "import secrets; print(secrets.token_hex(32))")
+            echo "::add-mask::$valor"
+            sed -i "s|^${chave}=.*|${chave}=${valor}|" .env
+          done
+
+      - name: Gerar kong.yml e tokens
+        run: python scripts/gerar_tokens.py
+
+      - name: Subir o ambiente
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait rabbitmq redis ingestion kong
+
+      - name: Instalar dependências dos testes
+        run: pip install -r tests/integration/requirements.txt
+
+      - name: Testes de integração (modo direto)
+        run: |
+          set -a; . ./.env; set +a
+          export INGESTAO_URL=http://localhost:8001
+          export RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@localhost:5672/"
+          pytest -v tests/integration
+
+      - name: Testes de integração (modo Gateway)
+        run: |
+          set -a; . ./.env; set +a
+          export INGESTAO_URL=http://localhost:8000
+          export INGESTAO_PRONTIDAO_URL=http://localhost:8001/ready
+          export GATEWAY_URL=http://localhost:8000
+          export TOKENS_ARQUIVO="$PWD/gateway/tokens.json"
+          TOKEN_UNIDADE=$(python -c "import json; print(json.load(open('gateway/tokens.json'))['unidade-010'])")
+          export TOKEN_UNIDADE
+          echo "::add-mask::$TOKEN_UNIDADE"
+          export UNIDADE_ESPERADA=unidade-010
+          export RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@localhost:5672/"
+          saida="$RUNNER_TEMP/pytest-gateway.txt"
+          set -o pipefail
+          pytest -v -rs tests/integration 2>&1 | tee "$saida"
+          # Evita "verde por engano": o T8 não pode ter sido pulado nem estar ausente.
+          if grep -E "SKIPPED.*test_t8|test_t8.*SKIPPED" "$saida"; then
+            echo "::error::testes do T8 foram pulados no modo Gateway"; exit 1
+          fi
+          test "$(grep -cE 'test_t8_.* PASSED' "$saida")" -eq 8 \
+            || { echo "::error::esperados 8 testes T8 aprovados"; exit 1; }
+
+      - name: Logs dos contêineres
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml logs --no-color
+
+      - name: Derrubar o ambiente
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v
+
+  # Informativo e não bloqueante: relata vulnerabilidades, mas não reprova o CI.
+  seguranca:
+    name: Segurança (pip-audit, Trivy, SBOM)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: pip-audit (dependências Python)
+        run: |
+          pip install pip-audit==2.7.3
+          status=0
+          for req in services/*/requirements.txt simulator/requirements.txt \
+                     scripts/requirements.txt tests/integration/requirements.txt; do
+            echo "== $req"
+            pip-audit -r "$req" || status=1
+          done
+          exit $status
+
+      - name: Construir a imagem da Ingestão
+        run: docker build -t alertasus-ingestion:ci services/ingestion
+
+      # exit-code 0: o Trivy só relata (informativo); não reprova o job.
+      - name: Trivy (imagem do Kong)
+        uses: aquasecurity/trivy-action@v0.28.0
+        with:
+          image-ref: kong:3.9.5
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: Trivy (imagem da Ingestão)
+        uses: aquasecurity/trivy-action@v0.28.0
+        with:
+          image-ref: alertasus-ingestion:ci
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+
+      - name: SBOM da Ingestão (SPDX JSON)
+        uses: anchore/sbom-action@v0.17.9
+        with:
+          image: alertasus-ingestion:ci
+          format: spdx-json
+          output-file: sbom-ingestao.spdx.json
+          upload-artifact: false
+
+      - name: Publicar SBOM
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: sbom-ingestao
+          path: sbom-ingestao.spdx.json
