@@ -62,16 +62,28 @@ def _jwt_forjado(consumer: str, segredo: str, agora: int | None = None, validade
     return gerar_tokens.gerar_jwt(consumer, segredo, validade_dias, agora=agora)
 
 
-def test_t8_sem_authorization_e_recusado(gateway):
+def test_t8_sem_authorization_e_recusado(gateway, espia):
     """Sem credencial o Gateway responde 401 e a requisição não chega à Ingestão."""
-    resposta = gateway.post(ROTA, json=nova_notificacao())
+    corpo = nova_notificacao()
+    resposta = gateway.post(ROTA, json=corpo)
     assert resposta.status_code == 401
+    assert resposta.json() == {"message": "Unauthorized"}
+    assert espia.coletar(corpo["notificacao_id"], espera_s=1.0) == []
+
+
+def test_t8_jwt_na_query_string_e_recusado(gateway, tokens, espia):
+    """Token válido em ?jwt= (sem cabeçalho) é recusado: só vale o Authorization."""
+    corpo = nova_notificacao()
+    resposta = gateway.post(ROTA, json=corpo, params={"jwt": tokens["unidade-023"]})
+    assert resposta.status_code == 401
+    assert espia.coletar(corpo["notificacao_id"], espera_s=1.0) == []
 
 
 def test_t8_bearer_malformado_e_recusado(gateway):
     """Um Bearer que nem é JWT é recusado com 401."""
     resposta = gateway.post(ROTA, json=nova_notificacao(), headers=_bearer("abc"))
     assert resposta.status_code == 401
+    assert resposta.json() == {"message": "Bad token; invalid JSON"}
 
 
 @exige_mestre
@@ -80,6 +92,7 @@ def test_t8_assinatura_com_outro_segredo_e_recusada(gateway):
     token = _jwt_forjado("unidade-020", "segredo-errado-" + "x" * 32)
     resposta = gateway.post(ROTA, json=nova_notificacao(), headers=_bearer(token))
     assert resposta.status_code == 401
+    assert resposta.json() == {"message": "Invalid signature"}
 
 
 @exige_mestre
@@ -90,6 +103,8 @@ def test_t8_token_expirado_e_recusado(gateway):
     token = _jwt_forjado(consumer, segredo, agora=int(time.time()) - 3 * 86400, validade_dias=1)
     resposta = gateway.post(ROTA, json=nova_notificacao(), headers=_bearer(token))
     assert resposta.status_code == 401
+    # O plugin jwt distingue o motivo: aqui é o exp, não a assinatura.
+    assert resposta.json() == {"exp": "token expired"}
 
 
 @exige_mestre
@@ -99,6 +114,7 @@ def test_t8_consumer_inexistente_e_recusado(gateway):
     token = _jwt_forjado(consumer, gerar_tokens.derivar_segredo(SEGREDO_MESTRE, consumer))
     resposta = gateway.post(ROTA, json=nova_notificacao(), headers=_bearer(token))
     assert resposta.status_code == 401
+    assert resposta.json() == {"message": "No credentials found for given 'iss'"}
 
 
 def test_t8_token_valido_de_unidade_e_aceito(gateway, tokens, espia):
@@ -115,6 +131,7 @@ def test_t8_token_do_painel_nao_pode_notificar(gateway, tokens):
     """O painel está no grupo `painel`, fora do ACL de notificações: 403."""
     resposta = gateway.post(ROTA, json=nova_notificacao(), headers=_bearer(tokens["painel"]))
     assert resposta.status_code == 403
+    assert resposta.json()["message"] == "You cannot consume this service"
 
 
 def test_t8_cabecalho_falso_de_consumer_e_sobrescrito(gateway, tokens, espia):
