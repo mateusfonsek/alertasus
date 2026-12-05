@@ -223,13 +223,15 @@ def main(argv: list[str] | None = None) -> int:
     kong = montar_kong_yml(mestre, args.unidades, args.limite_por_segundo, args.limite_painel)
     tokens = gerar_tokens(mestre, args.unidades, args.validade_dias)
 
-    for caminho, conteudo in (
-        (args.saida_kong, kong),
-        (args.saida_tokens, json.dumps(tokens, indent=2) + "\n"),
+    # kong.yml é 0644: o usuário `kong` do contêiner precisa lê-lo e, no runner do
+    # CI, o uid do host é outro (o arquivo continua no .gitignore). Os tokens ficam 0600.
+    for caminho, conteudo, modo in (
+        (args.saida_kong, kong, 0o644),
+        (args.saida_tokens, json.dumps(tokens, indent=2) + "\n", 0o600),
     ):
         caminho.parent.mkdir(parents=True, exist_ok=True)
         caminho.write_text(conteudo, encoding="utf-8")
-        caminho.chmod(0o600)
+        caminho.chmod(modo)
 
     print(
         f"{len(tokens)} consumers ({args.unidades} unidades + painel), "

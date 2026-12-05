@@ -140,3 +140,13 @@ def test_main_grava_arquivos_em_tmp_path(tmp_path, monkeypatch, capsys):
     assert len(json.loads(tokens.read_text())) == 6
     assert yaml.safe_load(kong.read_text())["_format_version"] == "3.0"
     assert "6 consumers" in capsys.readouterr().out
+
+
+def test_main_permissoes_kong_legivel_e_tokens_restritos(tmp_path, monkeypatch):
+    monkeypatch.setenv("JWT_SEGREDO_MESTRE", MESTRE)
+    kong = tmp_path / "kong.yml"
+    tokens = tmp_path / "tokens.json"
+    gt.main(["--unidades", "2", "--saida-kong", str(kong), "--saida-tokens", str(tokens)])
+    # kong.yml precisa ser legível pelo usuário `kong` do contêiner; tokens, só pelo dono
+    assert kong.stat().st_mode & 0o777 == 0o644
+    assert tokens.stat().st_mode & 0o777 == 0o600
