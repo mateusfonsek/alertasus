@@ -6,11 +6,10 @@ services:
     image: rabbitmq:3.13-management
     container_name: alertasus-rabbitmq
     ports:
-      - "5672:5672"     # AMQP
-      - "15672:15672"   # Management UI
+      - "15672:15672"   # Management UI (o AMQP 5672 só na rede interna; ver docker-compose.dev.yml)
     environment:
-      RABBITMQ_DEFAULT_USER: alertasus
-      RABBITMQ_DEFAULT_PASS: alertasus
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?defina no .env (copie .env.example)}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?defina no .env (copie .env.example)}
     healthcheck:
       # Roda como o usuário rabbitmq: executado como root, o CLI pode criar o
       # .erlang.cookie antes do servidor, com dono root, e o boot falha (eacces).
@@ -25,16 +24,14 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: alertasus-postgres
-    ports:
-      - "5432:5432"
     environment:
-      POSTGRES_USER: alertasus
-      POSTGRES_PASSWORD: alertasus
-      POSTGRES_DB: alertasus
+      POSTGRES_USER: ${POSTGRES_USER:?defina no .env (copie .env.example)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env (copie .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:?defina no .env (copie .env.example)}
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U alertasus -d alertasus"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -44,8 +41,6 @@ services:
   redis:
     image: redis:7-alpine
     container_name: alertasus-redis
-    ports:
-      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -58,10 +53,8 @@ services:
   ingestion:
     build: ./services/ingestion
     container_name: alertasus-ingestion
-    ports:
-      - "8001:8000"
     environment:
-      RABBITMQ_URL: amqp://alertasus:alertasus@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?defina no .env (copie .env.example)}:${RABBITMQ_PASS:?defina no .env (copie .env.example)}@rabbitmq:5672/
       REDIS_URL: redis://redis:6379/0
       SERVICE_NAME: ingestion
       # Nos testes de carga: LOG_LEVEL=WARNING docker compose up -d ingestion
@@ -83,11 +76,9 @@ services:
   aggregation:
     build: ./services/aggregation
     container_name: alertasus-aggregation
-    ports:
-      - "8002:8000"
     environment:
-      RABBITMQ_URL: amqp://alertasus:alertasus@rabbitmq:5672/
-      DATABASE_URL: postgresql://alertasus:alertasus@postgres:5432/alertasus
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?defina no .env (copie .env.example)}:${RABBITMQ_PASS:?defina no .env (copie .env.example)}@rabbitmq:5672/
+      DATABASE_URL: postgresql://${POSTGRES_USER:?defina no .env (copie .env.example)}:${POSTGRES_PASSWORD:?defina no .env (copie .env.example)}@postgres:5432/${POSTGRES_DB:?defina no .env (copie .env.example)}
       SERVICE_NAME: aggregation
     depends_on:
       rabbitmq:
@@ -100,11 +91,9 @@ services:
   alerts:
     build: ./services/alerts
     container_name: alertasus-alerts
-    ports:
-      - "8003:8000"
     environment:
-      RABBITMQ_URL: amqp://alertasus:alertasus@rabbitmq:5672/
-      DATABASE_URL: postgresql://alertasus:alertasus@postgres:5432/alertasus
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?defina no .env (copie .env.example)}:${RABBITMQ_PASS:?defina no .env (copie .env.example)}@rabbitmq:5672/
+      DATABASE_URL: postgresql://${POSTGRES_USER:?defina no .env (copie .env.example)}:${POSTGRES_PASSWORD:?defina no .env (copie .env.example)}@postgres:5432/${POSTGRES_DB:?defina no .env (copie .env.example)}
       SERVICE_NAME: alerts
     depends_on:
       rabbitmq:
@@ -117,10 +106,8 @@ services:
   query:
     build: ./services/query
     container_name: alertasus-query
-    ports:
-      - "8004:8000"
     environment:
-      DATABASE_URL: postgresql://alertasus:alertasus@postgres:5432/alertasus
+      DATABASE_URL: postgresql://${POSTGRES_USER:?defina no .env (copie .env.example)}:${POSTGRES_PASSWORD:?defina no .env (copie .env.example)}@postgres:5432/${POSTGRES_DB:?defina no .env (copie .env.example)}
       REDIS_URL: redis://redis:6379/0
       SERVICE_NAME: query
     depends_on:
@@ -131,17 +118,56 @@ services:
     networks:
       - alertasus-net
 
+  # ----- Gateway (única porta de entrada: Kong DB-less, imagem aberta) -----
+  # kong.yml é gerado por `python3 scripts/gerar_tokens.py` (não versionado).
+  # Métricas do Prometheus em kong:8100/metrics, só na rede interna.
+  kong:
+    image: kong:3.9.5
+    container_name: alertasus-kong
+    ports:
+      - "8000:8000"     # Proxy: única entrada de tráfego da API
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_STATUS_LISTEN: 0.0.0.0:8100
+      KONG_ADMIN_LISTEN: 127.0.0.1:8001   # só dentro do contêiner
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+    volumes:
+      - ./gateway/kong.yml:/kong/kong.yml:ro
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      ingestion:
+        condition: service_healthy
+    networks:
+      - alertasus-net
+
+  # Grafana (Gleice): quando for adicionado ao compose, publicar só a porta dele no host.
+
   # ----- Ferramentas (fora da fronteira do sistema) -----
-  # Só sobe sob demanda, por exemplo:
-  #   docker compose run --rm simulator --cenario surto --taxa 20 --duracao 120
+  # Só sobe sob demanda e passa pelo Gateway, com os tokens de gateway/tokens.json
+  # (gere antes: python3 scripts/gerar_tokens.py). Como o command substitui o padrão
+  # da imagem, informe sempre --tokens, por exemplo:
+  #   docker compose run --rm simulator --tokens /gateway/tokens.json --cenario surto --taxa 20 --duracao 120
   simulator:
     build: ./simulator
     container_name: alertasus-simulator
     profiles: ["demo"]
     environment:
-      ALVO_URL: http://ingestion:8000
+      ALVO_URL: http://kong:8000
+    command: ["--tokens", "/gateway/tokens.json", "--cenario", "normal", "--taxa", "10", "--duracao", "30"]
+    volumes:
+      - ./gateway/tokens.json:/gateway/tokens.json:ro
     depends_on:
-      ingestion:
+      kong:
         condition: service_healthy
     networks:
       - alertasus-net
