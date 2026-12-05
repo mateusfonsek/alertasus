@@ -137,7 +137,12 @@ services:
       KONG_ADMIN_ACCESS_LOG: /dev/stdout
       KONG_ADMIN_ERROR_LOG: /dev/stderr
     volumes:
-      - ./gateway/kong.yml:/kong/kong.yml:ro
+      - type: bind
+        source: ./gateway/kong.yml
+        target: /kong/kong.yml
+        read_only: true
+        bind:
+          create_host_path: false   # arquivo ausente = erro claro, não um diretório vazio
     healthcheck:
       test: ["CMD", "kong", "health"]
       interval: 10s
@@ -165,7 +170,12 @@ services:
       ALVO_URL: http://kong:8000
     command: ["--tokens", "/gateway/tokens.json", "--cenario", "normal", "--taxa", "10", "--duracao", "30"]
     volumes:
-      - ./gateway/tokens.json:/gateway/tokens.json:ro
+      - type: bind
+        source: ./gateway/tokens.json
+        target: /gateway/tokens.json
+        read_only: true
+        bind:
+          create_host_path: false   # arquivo ausente = erro claro, não um diretório vazio
     depends_on:
       kong:
         condition: service_healthy
