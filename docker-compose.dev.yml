@@ -1,0 +1,21 @@
+# Apenas para desenvolvimento e depuração. NÃO use na demonstração: a porta 8001
+# expõe a Ingestão direto, sem o Gateway, e permite falsificar o cabeçalho
+# X-Consumer-Username (qualquer um se passa por qualquer unidade).
+#
+# Uso: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+services:
+  rabbitmq:
+    ports:
+      - "5672:5672"     # AMQP
+
+  postgres:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  ingestion:
+    ports:
+      - "8001:8000"     # Ingestão direta, sem autenticação
