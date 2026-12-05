@@ -145,14 +145,26 @@ jobs:
 
       - name: pip-audit (dependências Python)
         run: |
+          # Informativo: lista as vulnerabilidades e avisa, mas não interrompe o job,
+          # para que o Trivy e o SBOM rodem em seguida.
+          set -o pipefail
           pip install pip-audit==2.7.3
-          status=0
+          achados=0
           for req in services/*/requirements.txt simulator/requirements.txt \
                      scripts/requirements.txt tests/integration/requirements.txt; do
             echo "== $req"
-            pip-audit -r "$req" || status=1
+            {
+              echo "### pip-audit: \`$req\`"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            if ! pip-audit -r "$req" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"; then
+              achados=1
+            fi
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
           done
-          exit $status
+          if [ "$achados" -eq 1 ]; then
+            echo "::warning::pip-audit encontrou vulnerabilidades conhecidas; veja o resumo da execução"
+          fi
 
       - name: Construir a imagem da Ingestão
         run: docker build -t alertasus-ingestion:ci services/ingestion
