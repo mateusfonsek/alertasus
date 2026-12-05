@@ -1,0 +1,31 @@
+# Documentação do AlertaSUS
+
+Índice de toda a documentação do projeto. Para executar o sistema, comece pelo [README principal](../README.md).
+
+## Arquitetura
+
+| Documento | Conteúdo |
+|---|---|
+| [`c4/`](c4/) | Diagramas C4: [nível 1 (contexto)](c4/nivel-1-contexto.md) e [nível 2 (containers)](c4/nivel-2-containers.md), com legenda e pontos em aberto |
+| [`adr/`](adr/) | Decisões de arquitetura, um arquivo por decisão, com [índice](adr/README.md) |
+| [`stack.md`](stack.md) | Tecnologias e versões configuradas (incluindo o Gateway Kong 3.9.5), portas, dependências e itens pendentes |
+| [`contratos/`](contratos/) | [Contrato da notificação](contratos/evento-notificacao.md): API de envio, evento no RabbitMQ, obrigações dos consumidores e esquemas JSON |
+
+## Componentes
+
+| Documento | Conteúdo |
+|---|---|
+| [`services/ingestion/`](../services/ingestion/README.md) | Serviço de Ingestão |
+| [`simulator/`](../simulator/README.md) | Simulador de unidades de saúde |
+| [`tests/`](../tests/README.md) | Testes de integração e de carga |
+| [`testes/dados/`](testes/dados/) | Saídas brutas dos testes executados: T6 (isolamento por unidade) e T8 (autenticação pelo Gateway) |
+
+## Entregas
+
+| Entrega | Documento |
+|---|---|
+| Projeto 01 — Definição do grupo e tema | [`entrega-1/proposta.md`](entrega-1/proposta.md) |
+| Projeto 02 — Documentação inicial | [`entrega-2/entrega-2.2.md`](entrega-2/entrega-2.2.md) ([PDF](entrega-2/entrega-2.2.pdf)) |
+| Projeto 03 — Documentação final | A fazer |
+
+Os documentos de entrega são registros do que foi entregue em cada data e não são atualizados depois. O estado atual da arquitetura está nos documentos da seção **Arquitetura**.

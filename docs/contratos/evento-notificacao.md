@@ -51,9 +51,9 @@ A unidade **não** é informada no corpo. Depois de validar o JWT, o Kong injeta
 | Requisição pelo Gateway com JWT válido | O Kong preenche `X-Consumer-Username`; a Ingestão aceita |
 | Requisição pelo Gateway sem JWT ou com JWT inválido | O Kong responde `401` e a requisição não chega à Ingestão |
 | Requisição direta à Ingestão sem o cabeçalho | A Ingestão responde `401` |
-| Desenvolvimento local, antes do Gateway | Quem chama envia `X-Consumer-Username` diretamente na porta 8001 (o simulador faz isso no modo direto) |
+| Depuração com `docker-compose.dev.yml` | Quem chama envia `X-Consumer-Username` diretamente na porta 8001, sem o Gateway (o simulador também tem esse modo direto) |
 
-A Ingestão confia no cabeçalho porque, no ambiente final, só o Gateway alcança o serviço pela rede interna. Enquanto as portas 8001 a 8004 estiverem publicadas no host, esse cabeçalho pode ser forjado; isso é aceitável apenas em desenvolvimento (ver ADR 0005).
+A Ingestão confia no cabeçalho porque só o Gateway alcança o serviço pela rede interna: no `docker-compose.yml` nenhuma porta dos serviços é publicada no host, e o Kong sobrescreve o cabeçalho enviado pelo cliente. Só o `docker-compose.dev.yml` publica a porta 8001, onde o cabeçalho pode ser forjado; isso é aceitável apenas em desenvolvimento (ver ADR 0005).
 
 ### 1.3 Corpo da requisição
 
@@ -87,13 +87,14 @@ Campos não listados são **rejeitados** (`422`). O contrato é estrito na entra
 |---|---|---|
 | `202 Accepted` | Notificação nova, publicada e confirmada pelo broker | `{"status": "aceita", "notificacao_id": "…", "evento_id": "…", "semana_epidemiologica": "2026-46"}` |
 | `200 OK` | O `notificacao_id` já foi aceito antes (reenvio) | `{"status": "duplicada", "notificacao_id": "…"}` |
-| `401 Unauthorized` | Unidade não identificada (seção 1.2) | `{"detail": "…"}` |
+| `401 Unauthorized` | Unidade não identificada (seção 1.2). Pelo Gateway, quem responde é o Kong (token ausente, inválido ou expirado): o corpo é `{"message": "…"}`, não `{"detail": "…"}` (o `detail` só vem da Ingestão acessada direto) | `{"detail": "…"}` / `{"message": "…"}` |
+| `403 Forbidden` | Emitido só pelo Gateway (ACL): o token é válido, mas o consumer não tem permissão na rota (ex.: token do painel em `POST /api/v1/notificacoes`) | `{"message": "You cannot consume this service", …}` (definido pelo Kong) |
 | `409 Conflict` | O mesmo `notificacao_id` está sendo publicado neste instante por outra requisição | `{"status": "em_processamento", "notificacao_id": "…"}` + cabeçalho `Retry-After: 5` |
 | `422 Unprocessable Entity` | Corpo fora do contrato (JSON malformado, campo ausente, extra ou inválido) | Formato padrão do FastAPI: `{"detail": [{"loc": […], "msg": "…", "type": "…"}]}` |
 | `429 Too Many Requests` | A unidade passou do próprio limite (emitido pelo Gateway) | Definido pelo Kong |
 | `503 Service Unavailable` | O broker está indisponível ou não confirmou a publicação | `{"detail": "…"}` + cabeçalho `Retry-After: 5` |
 
-**Como a unidade deve reagir:** `202` e `200` significam que a notificação está registrada; não reenviar. `409`, `429` e `503` são temporários; reenviar **o mesmo corpo, com o mesmo `notificacao_id`**, depois do tempo indicado. `401` e `422` exigem correção antes de reenviar.
+**Como a unidade deve reagir:** `202` e `200` significam que a notificação está registrada; não reenviar. `409`, `429` e `503` são temporários; reenviar **o mesmo corpo, com o mesmo `notificacao_id`**, depois do tempo indicado. `401`, `403` e `422` exigem correção antes de reenviar.
 
 ---
 
@@ -233,12 +234,14 @@ Na API HTTP, um campo novo **obrigatório** na entrada também é incompatível,
 
 ## 7. Exemplos e ferramentas
 
-Enviar uma notificação direto à Ingestão, em desenvolvimento (antes do Gateway):
+Enviar uma notificação pelo Gateway (gere antes os tokens com `python3 scripts/gerar_tokens.py`):
 
 ```bash
-curl -i -X POST http://localhost:8001/api/v1/notificacoes \
+TOKEN=$(python3 -c "import json; print(json.load(open('gateway/tokens.json'))['unidade-001'])")
+
+curl -i -X POST http://localhost:8000/api/v1/notificacoes \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -H "X-Consumer-Username: unidade-001" \
   -d '{
         "notificacao_id": "3f1c9a2e-5b7d-4e8a-9c1f-2a6b8d4e0f11",
         "agravo": "dengue",
@@ -249,6 +252,8 @@ curl -i -X POST http://localhost:8001/api/v1/notificacoes \
         "enviado_em": "2026-11-17T14:03:12.123Z"
       }'
 ```
+
+> **Nota:** o envio direto à Ingestão (`http://localhost:8001`, com o cabeçalho `X-Consumer-Username` no lugar do token) só existe quando o ambiente sobe com `docker-compose.dev.yml`, e serve apenas para depuração. Não o use na demonstração.
 
 Regerar os esquemas JSON depois de alterar `contrato.py`:
 
