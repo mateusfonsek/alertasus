@@ -87,13 +87,14 @@ Campos não listados são **rejeitados** (`422`). O contrato é estrito na entra
 |---|---|---|
 | `202 Accepted` | Notificação nova, publicada e confirmada pelo broker | `{"status": "aceita", "notificacao_id": "…", "evento_id": "…", "semana_epidemiologica": "2026-46"}` |
 | `200 OK` | O `notificacao_id` já foi aceito antes (reenvio) | `{"status": "duplicada", "notificacao_id": "…"}` |
-| `401 Unauthorized` | Unidade não identificada (seção 1.2) | `{"detail": "…"}` |
+| `401 Unauthorized` | Unidade não identificada (seção 1.2). Pelo Gateway, quem responde é o Kong (token ausente, inválido ou expirado): o corpo é `{"message": "…"}`, não `{"detail": "…"}` (o `detail` só vem da Ingestão acessada direto) | `{"detail": "…"}` / `{"message": "…"}` |
+| `403 Forbidden` | Emitido só pelo Gateway (ACL): o token é válido, mas o consumer não tem permissão na rota (ex.: token do painel em `POST /api/v1/notificacoes`) | `{"message": "You cannot consume this service", …}` (definido pelo Kong) |
 | `409 Conflict` | O mesmo `notificacao_id` está sendo publicado neste instante por outra requisição | `{"status": "em_processamento", "notificacao_id": "…"}` + cabeçalho `Retry-After: 5` |
 | `422 Unprocessable Entity` | Corpo fora do contrato (JSON malformado, campo ausente, extra ou inválido) | Formato padrão do FastAPI: `{"detail": [{"loc": […], "msg": "…", "type": "…"}]}` |
 | `429 Too Many Requests` | A unidade passou do próprio limite (emitido pelo Gateway) | Definido pelo Kong |
 | `503 Service Unavailable` | O broker está indisponível ou não confirmou a publicação | `{"detail": "…"}` + cabeçalho `Retry-After: 5` |
 
-**Como a unidade deve reagir:** `202` e `200` significam que a notificação está registrada; não reenviar. `409`, `429` e `503` são temporários; reenviar **o mesmo corpo, com o mesmo `notificacao_id`**, depois do tempo indicado. `401` e `422` exigem correção antes de reenviar.
+**Como a unidade deve reagir:** `202` e `200` significam que a notificação está registrada; não reenviar. `409`, `429` e `503` são temporários; reenviar **o mesmo corpo, com o mesmo `notificacao_id`**, depois do tempo indicado. `401`, `403` e `422` exigem correção antes de reenviar.
 
 ---
 

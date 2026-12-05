@@ -11,22 +11,23 @@ platform linux -- Python 3.12.13, pytest-8.3.3, pluggy-1.7.0 -- /tmp/claude-1000
 cachedir: .pytest_cache
 rootdir: /home/icaro/Documentos/alertasus
 plugins: anyio-4.16.0
-collecting ... collected 13 items
+collecting ... collected 14 items
 
 tests/integration/test_ingestao.py::test_t4_reenvio_nao_gera_novo_evento PASSED [  7%]
-tests/integration/test_ingestao.py::test_evento_publicado_segue_o_contrato PASSED [ 15%]
-tests/integration/test_ingestao.py::test_corpo_fora_do_contrato_nao_e_publicado PASSED [ 23%]
-tests/integration/test_ingestao.py::test_requisicao_sem_identificacao_da_unidade_e_recusada PASSED [ 30%]
-tests/integration/test_ingestao.py::test_t4_caso_contado_uma_unica_vez_no_banco SKIPPED [ 38%]
-tests/integration/test_t8_autenticacao.py::test_t8_sem_authorization_e_recusado PASSED [ 46%]
-tests/integration/test_t8_autenticacao.py::test_t8_bearer_malformado_e_recusado PASSED [ 53%]
-tests/integration/test_t8_autenticacao.py::test_t8_assinatura_com_outro_segredo_e_recusada PASSED [ 61%]
-tests/integration/test_t8_autenticacao.py::test_t8_token_expirado_e_recusado PASSED [ 69%]
-tests/integration/test_t8_autenticacao.py::test_t8_consumer_inexistente_e_recusado PASSED [ 76%]
-tests/integration/test_t8_autenticacao.py::test_t8_token_valido_de_unidade_e_aceito PASSED [ 84%]
+tests/integration/test_ingestao.py::test_evento_publicado_segue_o_contrato PASSED [ 14%]
+tests/integration/test_ingestao.py::test_corpo_fora_do_contrato_nao_e_publicado PASSED [ 21%]
+tests/integration/test_ingestao.py::test_requisicao_sem_identificacao_da_unidade_e_recusada PASSED [ 28%]
+tests/integration/test_ingestao.py::test_t4_caso_contado_uma_unica_vez_no_banco SKIPPED [ 35%]
+tests/integration/test_t8_autenticacao.py::test_t8_sem_authorization_e_recusado PASSED [ 42%]
+tests/integration/test_t8_autenticacao.py::test_t8_jwt_na_query_string_e_recusado PASSED [ 50%]
+tests/integration/test_t8_autenticacao.py::test_t8_bearer_malformado_e_recusado PASSED [ 57%]
+tests/integration/test_t8_autenticacao.py::test_t8_assinatura_com_outro_segredo_e_recusada PASSED [ 64%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_expirado_e_recusado PASSED [ 71%]
+tests/integration/test_t8_autenticacao.py::test_t8_consumer_inexistente_e_recusado PASSED [ 78%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_valido_de_unidade_e_aceito PASSED [ 85%]
 tests/integration/test_t8_autenticacao.py::test_t8_token_do_painel_nao_pode_notificar PASSED [ 92%]
 tests/integration/test_t8_autenticacao.py::test_t8_cabecalho_falso_de_consumer_e_sobrescrito PASSED [100%]
 
 =========================== short test summary info ============================
 SKIPPED [1] tests/integration/test_ingestao.py:83: PostgreSQL fora do ar
-======================== 12 passed, 1 skipped in 10.49s ========================
+======================== 13 passed, 1 skipped in 12.81s ========================

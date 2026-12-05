@@ -135,7 +135,7 @@ Na raiz do repositório, crie o `.env` a partir do exemplo:
 cp .env.example .env
 ```
 
-Troque os segredos do `.env` (`JWT_SEGREDO_MESTRE`, `RABBITMQ_PASS`, `POSTGRES_PASSWORD`). Para gerar um valor aleatório:
+**Troque os segredos do `.env`:** os valores que começam com `troque-...` (`JWT_SEGREDO_MESTRE`, `RABBITMQ_PASS`, `POSTGRES_PASSWORD`) são só exemplos e precisam ser substituídos; o script de tokens recusa o `JWT_SEGREDO_MESTRE` de exemplo. Para gerar um valor aleatório:
 
 ```bash
 python3 -c "import secrets; print(secrets.token_hex(32))"
@@ -147,7 +147,14 @@ Gere a configuração do Gateway e os tokens das unidades:
 python3 scripts/gerar_tokens.py
 ```
 
-O script cria `gateway/kong.yml` (consumers, plugins e segredos derivados de `JWT_SEGREDO_MESTRE`) e `gateway/tokens.json` (um JWT por unidade e um para o painel). Os dois contêm segredos e **não devem ser commitados** (já estão no `.gitignore`). Sem eles o Kong não sobe.
+O script cria `gateway/kong.yml` (consumers, plugins e segredos derivados de `JWT_SEGREDO_MESTRE`) e `gateway/tokens.json` (um JWT por unidade e um para o painel). Os dois contêm segredos e **não devem ser commitados** (já estão no `.gitignore`). Sem eles o Kong não sobe (o Compose acusa que o arquivo não existe).
+
+Os tokens expiram em 30 dias (`--validade-dias`). Antes de uma demonstração, regenere-os e reinicie o Kong para ele reler o `kong.yml`:
+
+```bash
+python3 scripts/gerar_tokens.py
+docker compose restart kong
+```
 
 Suba os containers e espere ficarem saudáveis:
 
