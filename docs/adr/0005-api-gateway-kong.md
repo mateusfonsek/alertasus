@@ -53,6 +53,6 @@ O roteamento será `POST /api/v1/notificacoes` → Serviço de Ingestão e `GET 
 - **Rate limiting:** 20 req/s por consumer, com política `local`, e 200 req/s para o painel.
 - **Métricas:** expostas em `kong:8100/metrics`, só na rede interna.
 - **Portas no host:** apenas 8000 (Gateway) e 15672 (RabbitMQ); a do Grafana será acrescentada quando ele entrar no compose. O `docker-compose.dev.yml` re-publica as portas internas para depuração e **não deve ser usado na demonstração**, pois expõe a Ingestão sem o Gateway.
-- **Testes:** o T8 (`tests/integration/test_t8_autenticacao.py`, 8 casos) roda no CI pelo Gateway. O T6 (`tests/load/isolamento.js`) tem o resultado em `docs/testes/dados/`: o p95 das unidades normais foi de 6,46 ms na linha de base e de 16,79 ms com a unidade abusiva ativa, sem nenhuma resposta 429 para as normais. A unidade abusiva teve cerca de 20 req/s aceitas (1207 respostas 202) e 10794 respostas 429.
+- **Testes:** o T8 (`tests/integration/test_t8_autenticacao.py`, 9 casos) roda no CI pelo Gateway; o plugin `jwt` aceita o token só no cabeçalho `Authorization` (não na query string nem em cookie). O T6 (`tests/load/isolamento.js`) tem o resultado em `docs/testes/dados/`: o p95 das unidades normais foi de 6,46 ms na linha de base e de 16,79 ms com a unidade abusiva ativa, sem nenhuma resposta 429 para as normais. A unidade abusiva teve cerca de 20 req/s aceitas (1207 respostas 202) e 10794 respostas 429.
 
 Se o Kong for replicado, a política do rate limiting deve passar de `local` para `redis`, aproveitando o Redis existente.
