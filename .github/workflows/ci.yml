@@ -159,14 +159,14 @@ jobs:
 
       # exit-code 0: o Trivy só relata (informativo); não reprova o job.
       - name: Trivy (imagem do Kong)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: kong:3.9.5
           severity: HIGH,CRITICAL
           exit-code: "0"
 
       - name: Trivy (imagem da Ingestão)
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: alertasus-ingestion:ci
           severity: HIGH,CRITICAL
