@@ -1,0 +1,32 @@
+== T8: autenticação pelo Gateway (testes de integração, modo Gateway) ==
+Data: 05/12/2026
+Modo: Gateway (Kong em localhost:8000; Ingestão direta em localhost:8001 só para a prontidão)
+Unidade do token válido: unidade-010 (UNIDADE_ESPERADA=unidade-010)
+Comando: pytest -v -rs tests/integration
+O teste de banco foi pulado porque o PostgreSQL não estava no ar (tabela `casos` é da Frente 3).
+Nenhum token ou segredo aparece nesta saída.
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.13, pytest-8.3.3, pluggy-1.7.0 -- /tmp/claude-1000/s/472132077790/scratchpad/venv-int/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/icaro/Documentos/alertasus
+plugins: anyio-4.16.0
+collecting ... collected 13 items
+
+tests/integration/test_ingestao.py::test_t4_reenvio_nao_gera_novo_evento PASSED [  7%]
+tests/integration/test_ingestao.py::test_evento_publicado_segue_o_contrato PASSED [ 15%]
+tests/integration/test_ingestao.py::test_corpo_fora_do_contrato_nao_e_publicado PASSED [ 23%]
+tests/integration/test_ingestao.py::test_requisicao_sem_identificacao_da_unidade_e_recusada PASSED [ 30%]
+tests/integration/test_ingestao.py::test_t4_caso_contado_uma_unica_vez_no_banco SKIPPED [ 38%]
+tests/integration/test_t8_autenticacao.py::test_t8_sem_authorization_e_recusado PASSED [ 46%]
+tests/integration/test_t8_autenticacao.py::test_t8_bearer_malformado_e_recusado PASSED [ 53%]
+tests/integration/test_t8_autenticacao.py::test_t8_assinatura_com_outro_segredo_e_recusada PASSED [ 61%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_expirado_e_recusado PASSED [ 69%]
+tests/integration/test_t8_autenticacao.py::test_t8_consumer_inexistente_e_recusado PASSED [ 76%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_valido_de_unidade_e_aceito PASSED [ 84%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_do_painel_nao_pode_notificar PASSED [ 92%]
+tests/integration/test_t8_autenticacao.py::test_t8_cabecalho_falso_de_consumer_e_sobrescrito PASSED [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/integration/test_ingestao.py:83: PostgreSQL fora do ar
+======================== 12 passed, 1 skipped in 10.49s ========================

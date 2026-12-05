@@ -12,10 +12,15 @@ Os resultados de cada execução vão para `docs/testes/dados/` (saídas brutas)
 ## Integração
 
 ```bash
-docker compose up --build -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d --wait
 pip install -r tests/integration/requirements.txt
+set -a; . ./.env; set +a
+export RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@localhost:5672/"
+export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}"
 pytest -q tests/integration
 ```
+
+O modo direto usa as portas que só o `docker-compose.dev.yml` publica (8001, 5672 e 5432). Os padrões do `conftest.py` (`alertasus:alertasus`) só valem se o `.env` mantiver essa senha; por isso as variáveis acima.
 
 Sem o ambiente no ar, os testes são **pulados** (não falham) e informam o motivo.
 

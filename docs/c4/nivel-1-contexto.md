@@ -26,7 +26,7 @@ flowchart TB
 | Elemento | Tipo | Descrição |
 |---|---|---|
 | **AlertaSUS** | Sistema em foco | Recebe as notificações, separa o recebimento do processamento, mantém contagens agregadas por município, bairro e semana epidemiológica e sinaliza regiões que ultrapassam o limiar configurado. |
-| **Unidade de saúde** | Sistema externo | Origem das notificações. Cada unidade se autentica com seu próprio token e tem um limite de envio próprio. |
+| **Unidade de saúde** | Sistema externo | Origem das notificações. Cada unidade se autentica com seu próprio token (JWT, validado pelo API Gateway) e tem um limite de envio próprio. |
 | **Equipe de vigilância epidemiológica** | Pessoa | Usuária final. Usa o painel para acompanhar a evolução dos casos e os alertas disparados. |
 
 ## Escopo e premissas

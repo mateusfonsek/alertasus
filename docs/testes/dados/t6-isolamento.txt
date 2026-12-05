@@ -1,0 +1,45 @@
+== Máquina ==
+CPU(s):                                    8
+Nome do modelo:                            Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz
+CPU(s) MHz de escala:                      72%
+CPU(s) de nó0 NUMA:                        0-7
+               total       usada       livre    compart.  buff/cache  disponível
+Mem.:           15Gi        10Gi       503Mi       1,1Gi       6,0Gi       5,3Gi
+Swap:          4,0Gi        71Mi       3,9Gi
+7.0.0-44-generic
+2026-12-05T14:54:44-03:00
+SEM_ABUSIVA=0 
+== k6 ==
+
+     ✓ normais: status 202
+     ✓ abusiva: status 202 ou 429
+
+     abusiva_202....................: 1207    20.116323/s
+   ✓ abusiva_429....................: 10794   179.89693/s
+     checks.........................: 100.00% 26701 out of 26701
+     ✓ { scenario:abusiva }.........: 100.00% 12001 out of 12001
+     ✓ { scenario:normais }.........: 100.00% 14700 out of 14700
+     data_received..................: 15 MB   242 kB/s
+     data_sent......................: 16 MB   262 kB/s
+     dropped_iterations.............: 0       0/s
+       { scenario:abusiva }.........: 0       0/s
+       { scenario:normais }.........: 0       0/s
+     http_req_blocked...............: avg=8.02µs  min=2.2µs    med=4.71µs   p(90)=9.61µs  p(95)=14.25µs  p(99)=32.83µs  max=6.36ms  
+     http_req_connecting............: avg=1.61µs  min=0s       med=0s       p(90)=0s      p(95)=0s       p(99)=0s       max=6.3ms   
+     http_req_duration..............: avg=4.22ms  min=264.73µs med=2.55ms   p(90)=7.87ms  p(95)=13.96ms  p(99)=47.93ms  max=171.95ms
+       { expected_response:true }...: avg=6.66ms  min=2.03ms   med=3.15ms   p(90)=12.11ms p(95)=21.5ms   p(99)=59.57ms  max=171.95ms
+       { scenario:abusiva }.........: avg=2.3ms   min=264.73µs med=495.83µs p(90)=3.97ms  p(95)=11.16ms  p(99)=30.43ms  max=171.95ms
+     ✓ { scenario:normais }.........: avg=5.8ms   min=2.03ms   med=3.03ms   p(90)=9.46ms  p(95)=16.79ms  p(99)=54.15ms  max=171.15ms
+     http_req_failed................: 40.42%  10794 out of 26701
+     http_req_receiving.............: avg=54.33µs min=16.83µs  med=44.24µs  p(90)=76.96µs p(95)=107.82µs p(99)=205.28µs max=5.17ms  
+     http_req_sending...............: avg=25.61µs min=8.99µs   med=19.9µs   p(90)=40µs    p(95)=56.71µs  p(99)=94.81µs  max=4.37ms  
+     http_req_tls_handshaking.......: avg=0s      min=0s       med=0s       p(90)=0s      p(95)=0s       p(99)=0s       max=0s      
+     http_req_waiting...............: avg=4.14ms  min=223.22µs med=2.49ms   p(90)=7.78ms  p(95)=13.86ms  p(99)=47.7ms   max=171.88ms
+     http_reqs......................: 26701   445.009072/s
+     iteration_duration.............: avg=4.56ms  min=449.07µs med=2.82ms   p(90)=8.37ms  p(95)=14.48ms  p(99)=48.44ms  max=172.39ms
+     iterations.....................: 26701   445.009072/s
+   ✓ normais_429....................: 0.00%   0 out of 14700
+     vus............................: 1       min=1              max=1  
+     vus_max........................: 200     min=200            max=200
+
+exit=0

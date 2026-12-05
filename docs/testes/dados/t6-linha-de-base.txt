@@ -1,0 +1,39 @@
+== Máquina ==
+CPU(s):                                    8
+Nome do modelo:                            Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz
+CPU(s) MHz de escala:                      65%
+CPU(s) de nó0 NUMA:                        0-7
+               total       usada       livre    compart.  buff/cache  disponível
+Mem.:           15Gi        10Gi       533Mi       1,1Gi       6,0Gi       5,4Gi
+Swap:          4,0Gi        71Mi       3,9Gi
+7.0.0-44-generic
+2026-12-05T14:53:43-03:00
+SEM_ABUSIVA=1 
+== k6 ==
+
+     ✓ normais: status 202
+
+     checks.........................: 100.00% 14701 out of 14701
+     ✓ { scenario:normais }.........: 100.00% 14701 out of 14701
+     data_received..................: 8.4 MB  140 kB/s
+     data_sent......................: 8.7 MB  144 kB/s
+     dropped_iterations.............: 0       0/s
+       { scenario:normais }.........: 0       0/s
+     http_req_blocked...............: avg=7.67µs  min=3.03µs  med=4.59µs  p(90)=9.26µs  p(95)=14.56µs  p(99)=31.71µs  max=5.05ms 
+     http_req_connecting............: avg=1.33µs  min=0s      med=0s      p(90)=0s      p(95)=0s       p(99)=0s       max=5ms    
+     http_req_duration..............: avg=3.46ms  min=2.02ms  med=2.83ms  p(90)=5.17ms  p(95)=6.46ms   p(99)=11.53ms  max=53.25ms
+       { expected_response:true }...: avg=3.46ms  min=2.02ms  med=2.83ms  p(90)=5.17ms  p(95)=6.46ms   p(99)=11.53ms  max=53.25ms
+     ✓ { scenario:normais }.........: avg=3.46ms  min=2.02ms  med=2.83ms  p(90)=5.17ms  p(95)=6.46ms   p(99)=11.53ms  max=53.25ms
+     http_req_failed................: 0.00%   0 out of 14701
+     http_req_receiving.............: avg=62.76µs min=23.48µs med=54.17µs p(90)=83.81µs p(95)=120.19µs p(99)=215.62µs max=1.86ms 
+     http_req_sending...............: avg=26.37µs min=12.73µs med=20.58µs p(90)=40.37µs p(95)=58.61µs  p(99)=98.3µs   max=3.4ms  
+     http_req_tls_handshaking.......: avg=0s      min=0s      med=0s      p(90)=0s      p(95)=0s       p(99)=0s       max=0s     
+     http_req_waiting...............: avg=3.37ms  min=1.97ms  med=2.74ms  p(90)=5.06ms  p(95)=6.36ms   p(99)=11.36ms  max=53.17ms
+     http_reqs......................: 14701   245.001701/s
+     iteration_duration.............: avg=3.83ms  min=2.29ms  med=3.17ms  p(90)=5.68ms  p(95)=7.01ms   p(99)=12.1ms   max=53.53ms
+     iterations.....................: 14701   245.001701/s
+   ✓ normais_429....................: 0.00%   0 out of 14701
+     vus............................: 0       min=0              max=2  
+     vus_max........................: 100     min=100            max=100
+
+exit=0

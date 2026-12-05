@@ -3,10 +3,10 @@
 Sistema distribuído, orientado a eventos, para receber notificações de agravos (dengue, chikungunya, síndrome gripal) de várias unidades de saúde e agregá-las por região e semana epidemiológica em painéis quase em tempo real.
 
 > **Disciplina:** Engenharia de Sistemas Distribuídos (2026.2), UFPB
-> **Entrega atual:** Projeto 02, arquitetura e base executável.
-> **Status:** há uma configuração Docker Compose, CI e quatro serviços Python com endpoints básicos de health check. Os fluxos de negócio ainda não estão implementados.
+> **Entrega atual:** Projeto 03 (11/12/2026), código funcional com testes e documentação final, em andamento.
+> **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão e a infraestrutura (RabbitMQ, PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T8) e de carga (T1 e T6). Os serviços de Agregação, Alertas e Consulta ainda são esqueletos com health check.
 > **Stack:** veja [docs/stack.md](docs/stack.md) para tecnologias configuradas, instruções locais e itens ainda planejados.
-> **Documentação da entrega:** [entrega-2.2.md](docs/entrega-2/entrega-2.2.md) reúne os diagramas C4, os ADRs, o stack, os padrões, o setup e a divisão de responsabilidades.
+> **Documentação:** o índice está em [docs/README.md](docs/README.md). A entrega anterior ([entrega-2.2.md](docs/entrega-2/entrega-2.2.md)) é um registro histórico do Projeto 02.
 
 Todos os dados usados no projeto são **sintéticos**. Nenhuma informação real de pacientes é usada.
 
@@ -78,13 +78,13 @@ São cinco padrões da Seção 5 do enunciado, cobrindo quatro áreas. O mínimo
 
 | Camada | Tecnologia | Situação |
 |---|---|---|
-| Serviços | Python 3.12 com FastAPI | No Compose (esqueletos com `/health`) |
+| Serviços | Python 3.12 com FastAPI | Ingestão implementada; Agregação, Alertas e Consulta são esqueletos com `/health` |
 | Mensageria | RabbitMQ 3.13 (fanout exchange e DLQ nativas) | Broker no Compose; topologia pendente |
 | Dados | PostgreSQL 16 (Materialized Views) e Redis 7 (cache de consultas) | No Compose; modelo de dados e cache pendentes |
-| Gateway | Kong em modo DB-less ([ADR 0005](docs/adr/0005-api-gateway-kong.md)) | Decidido; implementação no Projeto 03 |
+| Gateway | Kong 3.9.5 em modo DB-less ([ADR 0005](docs/adr/0005-api-gateway-kong.md)) | No Compose (JWT, ACL, rate limiting e métricas) |
 | Painel e observabilidade | Grafana e Prometheus | Planejado |
 | Infra e CI | Docker Compose e GitHub Actions | Em uso |
-| Testes de carga | k6 | Planejado |
+| Testes de carga | k6 | Scripts T1 e T6 em `tests/load/` |
 
 Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.md).
 
@@ -106,7 +106,7 @@ Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.
 |---|---|---|---|
 | Projeto 01 | Grupo, tema, proposta escrita e repositório com README inicial | 09/10/2026 | Entregue |
 | Projeto 02 | C4 (níveis 1 e 2), ADRs iniciais, stack, padrões, Docker Compose + CI, divisão de tarefas | 06/11/2026 | Entregue |
-| Projeto 03 | Código funcional com testes, documentação final, resultados de testes, apresentação | 11/12/2026 | Pendente |
+| Projeto 03 | Código funcional com testes, documentação final, resultados de testes, apresentação | 11/12/2026 | Em andamento |
 
 ## Documentação
 
@@ -116,73 +116,111 @@ Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.
 | [`docs/c4/`](docs/c4/) | Diagramas C4 níveis 1 (contexto) e 2 (containers) |
 | [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e itens pendentes |
 | [`docs/adr/`](docs/adr/) | ADRs em arquivos individuais (0001 a 0006) |
+| [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas dos testes T6 (isolamento) e T8 (autenticação) |
 | [`docs/contratos/`](docs/contratos/) | Contrato da notificação: API de envio, evento no RabbitMQ e obrigações dos consumidores |
 
 ## Como executar
 
 ### Pré-requisitos
 
-- [Docker](https://docs.docker.com/get-docker/) (v20+)
-- [Docker Compose](https://docs.docker.com/compose/install/) (v2)
-- (Opcional) `curl` para testar os endpoints manualmente
+- [Docker](https://docs.docker.com/get-docker/) com [Compose v2](https://docs.docker.com/compose/install/)
+- Python 3.12, só para o script que gera os tokens do Gateway
+- `curl`, para testar a API manualmente
 
 ### Subir o ambiente
 
-Na raiz do repositório:
+Na raiz do repositório, crie o `.env` a partir do exemplo:
 
 ```bash
-docker compose up --build -d
+cp .env.example .env
 ```
 
-Isso constrói as imagens dos microsserviços e sobe **7 containers**:
+Troque os segredos do `.env` (`JWT_SEGREDO_MESTRE`, `RABBITMQ_PASS`, `POSTGRES_PASSWORD`). Para gerar um valor aleatório:
 
-| Serviço | Porta local | Descrição |
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Gere a configuração do Gateway e os tokens das unidades:
+
+```bash
+python3 scripts/gerar_tokens.py
+```
+
+O script cria `gateway/kong.yml` (consumers, plugins e segredos derivados de `JWT_SEGREDO_MESTRE`) e `gateway/tokens.json` (um JWT por unidade e um para o painel). Os dois contêm segredos e **não devem ser commitados** (já estão no `.gitignore`). Sem eles o Kong não sobe.
+
+Suba os containers e espere ficarem saudáveis:
+
+```bash
+docker compose up -d --build --wait
+```
+
+### Enviar uma notificação
+
+Todo o tráfego entra pelo Gateway, na porta 8000. Pegue o token de uma unidade em `gateway/tokens.json`:
+
+```bash
+TOKEN=$(python3 -c "import json; print(json.load(open('gateway/tokens.json'))['unidade-001'])")
+```
+
+Envie a notificação de exemplo:
+
+```bash
+curl -i -X POST http://localhost:8000/api/v1/notificacoes \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+        "notificacao_id": "3f1c9a2e-5b7d-4e8a-9c1f-2a6b8d4e0f11",
+        "agravo": "dengue",
+        "municipio_ibge": "2507507",
+        "bairro": "Mangabeira",
+        "data_inicio_sintomas": "2026-11-15",
+        "data_notificacao": "2026-11-17",
+        "enviado_em": "2026-11-17T14:03:12.123Z"
+      }'
+```
+
+Sem token ou com token inválido a resposta é `401`. Enquanto nenhuma fila estiver ligada à exchange `notificacoes` (as filas são da Frente 2), a Ingestão responde `503` de propósito, para não perder a notificação. Com a fila ligada, a resposta é `202`.
+
+### Simulador de unidades
+
+O simulador fica no perfil `demo`, passa pelo Gateway e usa os tokens de `gateway/tokens.json`. O `command` do compose já traz um cenário padrão (`normal`, 10 notificações/s por 30 s):
+
+```bash
+docker compose --profile demo run --rm simulator
+```
+
+Para outro cenário, informe sempre `--tokens`, pois os argumentos substituem o `command` padrão:
+
+```bash
+docker compose --profile demo run --rm simulator --tokens /gateway/tokens.json --cenario surto --taxa 20 --duracao 120
+```
+
+### Portas no host
+
+| Serviço | Porta | Descrição |
 |---|---|---|
-| `rabbitmq` | 5672 / 15672 | Broker de mensagens (+ Management UI na 15672) |
-| `postgres` | 5432 | Banco de dados relacional |
-| `redis` | 6379 | Cache de consultas |
-| `ingestion` | 8001 | Serviço de Ingestão (recebe notificações) |
-| `aggregation` | 8002 | Serviço de Agregação (atualiza views) |
-| `alerts` | 8003 | Serviço de Alertas (detecta surtos) |
-| `query` | 8004 | Serviço de Consulta (leitura do painel) |
+| Gateway (Kong) | 8000 | Única entrada da API (JWT e rate limiting) |
+| RabbitMQ | 15672 | Management UI |
+| Grafana | a definir | Será publicado quando entrar no compose |
 
-### Verificar que está tudo no ar
+As demais portas (Ingestão, Agregação, Alertas, Consulta, AMQP, PostgreSQL, Redis, métricas do Kong) ficam só na rede interna do Compose.
+
+O `docker-compose.dev.yml` re-publica portas internas (5672, 5432, 6379 e a Ingestão direta em 8001) para depuração e testes. **Não use na demonstração:** a porta 8001 acessa a Ingestão sem o Gateway e permite falsificar o cabeçalho `X-Consumer-Username`.
 
 ```bash
-docker compose ps
-```
-
-Você deve ver os **7 containers** com status `Up` (e `(healthy)` para `rabbitmq`, `postgres` e `redis`).
-
-Testar os endpoints de health:
-
-```bash
-curl localhost:8001/health   # {"status":"ok","service":"ingestion"}
-curl localhost:8002/health   # {"status":"ok","service":"aggregation"}
-curl localhost:8003/health   # {"status":"ok","service":"alerts"}
-curl localhost:8004/health   # {"status":"ok","service":"query"}
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
 ```
 
 ### Interface do RabbitMQ
 
-Acesse [http://localhost:15672](http://localhost:15672/) no navegador:
-
-- **Usuário:** `alertasus`
-- **Senha:** `alertasus`
+Acesse [http://localhost:15672](http://localhost:15672/) no navegador, com o `RABBITMQ_USER` e o `RABBITMQ_PASS` definidos no `.env`.
 
 ### Rodar os testes
 
-Os testes são executados **dentro dos containers**, sem precisar instalar Python localmente:
+Os testes de integração (incluindo o T8, de autenticação) e de carga (T1 e T6, com k6) ficam em `tests/` e estão descritos em [`tests/README.md`](tests/README.md), com os comandos de cada um.
 
-```bash
-for svc in ingestion aggregation alerts query; do
-  echo "=== $svc ==="
-  docker compose exec $svc ruff check .
-  docker compose exec $svc pytest -q
-done
-```
-
-Alternativamente, rode localmente com um ambiente virtual:
+Os testes unitários de cada serviço rodam localmente com um ambiente virtual:
 
 ```bash
 python3 -m venv .venv
@@ -205,7 +243,11 @@ docker compose down -v     # para os containers e apaga também o volume (zera o
 
 ```text
 alertasus/
-├── docker-compose.yml           # orquestração dos 7 containers (+ simulador no perfil demo)
+├── docker-compose.yml           # orquestração dos 8 containers (+ simulador no perfil demo)
+├── docker-compose.dev.yml       # portas internas para depuração (não usar na demonstração)
+├── .env.example                 # modelo do .env (segredos não versionados)
+├── gateway/                     # kong.yml e tokens.json gerados (não versionados)
+├── scripts/gerar_tokens.py      # gera kong.yml e os JWT das unidades
 ├── .github/workflows/ci.yml     # pipeline de CI
 ├── services/
 │   ├── ingestion/               # cada serviço é independente
@@ -225,6 +267,7 @@ alertasus/
     ├── adr/                     # ADRs, um arquivo por decisão
     ├── contratos/               # contrato da notificação e esquemas JSON
     ├── entrega-2/               # documentação consolidada do Projeto 02
+    ├── testes/dados/            # saídas brutas dos testes (T6 e T8)
     └── stack.md                 # stack configurado e itens pendentes
 ```
 
@@ -264,4 +307,58 @@ O grupo usou Claude Code (Anthropic) e GitHub Copilot, conforme a disponibilidad
 - **O que precisou ser corrigido:** as sugestões não foram aceitas automaticamente. O grupo revisou manualmente nomes de serviços e hostnames internos (que não podem ser substituídos por `localhost` entre containers), portas publicadas e internas, comandos dos healthchecks, dependências `service_healthy`, imagens, versões e dependências Python, sintaxe do Mermaid e coerência dos diagramas C4.
 - **Limitações:** a IA pode propor configurações plausíveis, mas incorretas para a versão de uma imagem, para a rede local ou para o estado real do código. Nenhuma saída de IA foi considerada evidência suficiente sem confronto com os arquivos e a execução do projeto. A equipe manteve a responsabilidade por contexto, seleção de alternativas, revisão, testes, ajustes finais e decisões arquiteturais.
 
-Mais detalhes na seção 7 do [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md#7-ferramentas-de-ia-utilizadas).
+Mais detalhes do Projeto 02 na seção 7 do [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md#7-ferramentas-de-ia-utilizadas).
+
+**Projeto 03**
+
+Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatro itens exigidos pelo enunciado: ferramentas, onde atuaram, como foram orientadas e avaliação honesta. A consolidação desta seção é do João Victor, até 09/12/2026. Os campos marcados como "A preencher" ainda não foram preenchidos.
+
+### Frente 1 — Ana Clara: contrato, Ingestão e simulador
+
+- **Ferramentas:** _A preencher pelo(a) integrante._
+- **Onde atuou:** _A preencher pelo(a) integrante._
+- **Como foi orientada:** _A preencher pelo(a) integrante._
+- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+
+### Frente 2 — Mateus: mensageria, confiabilidade e Alertas
+
+- **Ferramentas:** _A preencher pelo(a) integrante._
+- **Onde atuou:** _A preencher pelo(a) integrante._
+- **Como foi orientada:** _A preencher pelo(a) integrante._
+- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+
+### Frente 3 — João Victor: dados, Agregação e Materialized Views
+
+- **Ferramentas:** _A preencher pelo(a) integrante._
+- **Onde atuou:** _A preencher pelo(a) integrante._
+- **Como foi orientada:** _A preencher pelo(a) integrante._
+- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+
+### Frente 4 — Gleice: Consulta, cache e observabilidade
+
+- **Ferramentas:** _A preencher pelo(a) integrante._
+- **Onde atuou:** _A preencher pelo(a) integrante._
+- **Como foi orientada:** _A preencher pelo(a) integrante._
+- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+
+### Frente 5 — Icaro: Gateway, segurança e CI
+
+- **Ferramentas:** Claude Code (aplicativo desktop), com o modelo Claude Opus 5.5 como agente orquestrador e subagentes com Claude Sonnet 5.5.
+- **Onde atuou:**
+  - geração de código: `scripts/gerar_tokens.py`, o serviço `kong` no Compose, o `.env.example`, o `docker-compose.dev.yml` e os jobs de CI `integracao` e `seguranca`;
+  - testes: o T8 em pytest, o T6 em k6 e os testes unitários do gerador de tokens;
+  - pesquisa na documentação oficial do Kong e no código-fonte, para definir a versão da imagem e os plugins da edição aberta;
+  - execução e diagnóstico dos testes manuais e de carga;
+  - redação: a seção "Como executar", a relação do [ADR 0005](docs/adr/0005-api-gateway-kong.md) com a implementação e a atualização de stack, C4 e contrato.
+- **Como foi orientada:** o Icaro forneceu o plano da equipe (seções de atribuição, contrato, gateway, testes e forma de trabalho), o contrato da API, o ADR 0005 e a lista de 8 tarefas em ordem. As regras eram: branch própria, commits pequenos no padrão do repositório, nenhum segredo no repositório, mostrar a saída dos comandos antes de afirmar que algo funciona e confirmar a versão do Kong na documentação oficial, não na memória. Uma sessão principal dividiu o trabalho em subagentes, com instruções detalhadas por etapa, e conferiu a saída bruta de cada uma antes do commit. As decisões de desenho (segredos derivados de um segredo mestre com `kong.yml` fora do Git, plugin `acl`, portas fechadas no host) foram explicadas e revisadas pelo Icaro.
+- **Avaliação honesta:**
+  - **O que funcionou:** os requisitos foram atendidos e verificados com execução real: `401` sem token, `202` com token, `403` para o painel, `429` acima do limite, cabeçalho falsificado sobrescrito pelo Kong, T6 e T8 aprovados.
+  - **O que precisou ser corrigido:**
+    - o `kong.yml` era gravado com permissão 600 e poderia ficar ilegível para o contêiner do Kong no CI (passou a 644);
+    - o teste do token válido do T8 recebia `503` por não haver fila ligada à exchange; foi corrigido com a fila espiã, sem afrouxar a asserção;
+    - a checagem de prontidão dos testes de integração não funcionava pelo Gateway (o Kong não expõe `/ready`) e ganhou a variável `INGESTAO_PRONTIDAO_URL`;
+    - o workflow tinha quatro avisos do shellcheck;
+    - no T6, iterações perdidas pelo k6 exigiram mais VUs, e um `502` isolado do Kong ficou sem causa identificada;
+    - a ideia inicial de usar a versão mais recente do Kong foi descartada, porque a partir da 3.10 não há imagem aberta.
+  - **O que foi descartado:** versionar o `kong.yml` (exporia os segredos das unidades), as alternativas de segredos em 51 variáveis de ambiente e de RS256 (mais complexas para o escopo) e o README antigo com as portas 8001 a 8004 publicadas.
+  - **Limitações reconhecidas:** os jobs de CI só foram validados localmente até o push, e o T6 rodou numa única máquina, com o k6 disputando CPU com o ambiente.
