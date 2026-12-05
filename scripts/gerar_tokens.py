@@ -26,6 +26,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 VARIAVEL_MESTRE = "JWT_SEGREDO_MESTRE"
 TAMANHO_MINIMO_MESTRE = 32
+PREFIXO_EXEMPLO = "troque"  # valores do .env.example
 
 GRUPO_UNIDADES = "unidades"
 GRUPO_PAINEL = "painel"
@@ -48,8 +49,12 @@ def _ler_valor_env(arquivo: Path, chave: str) -> str | None:
         if nome.strip().removeprefix("export ").strip() != chave:
             continue
         valor = valor.strip()
-        if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "\"'":
-            return valor[1:-1]
+        if valor[:1] in ("'", '"'):
+            # Entre aspas: vale o conteúdo até a aspa de fechamento; o resto
+            # (ex.: comentário depois) é descartado, como no `. ./.env` do shell.
+            fim = valor.find(valor[0], 1)
+            if fim != -1:
+                return valor[1:fim]
         return valor.split(" #", 1)[0].strip()
     return None
 
@@ -62,6 +67,11 @@ def obter_segredo_mestre(ambiente: dict | None = None, arquivo_env: Path | None 
         raise ErroConfiguracao(
             f"{VARIAVEL_MESTRE} não definido. Copie .env.example para .env "
             f"(cp .env.example .env) e preencha o valor, ou exporte a variável."
+        )
+    if mestre.startswith(PREFIXO_EXEMPLO):
+        raise ErroConfiguracao(
+            f"{VARIAVEL_MESTRE} ainda tem o valor de exemplo do .env.example. "
+            'Gere um segredo com: python -c "import secrets; print(secrets.token_hex(32))"'
         )
     if len(mestre) < TAMANHO_MINIMO_MESTRE:
         raise ErroConfiguracao(
@@ -173,6 +183,9 @@ def montar_kong_yml(
         "  - name: jwt\n"
         "    config:\n"
         "      claims_to_verify: [exp]\n"
+        "      # Só o cabeçalho Authorization: JWT na URL vazaria em logs e histórico.\n"
+        "      uri_param_names: []\n"
+        "      cookie_names: []\n"
         "  - name: rate-limiting\n"
         "    config:\n"
         f"      second: {limite_por_segundo}\n"

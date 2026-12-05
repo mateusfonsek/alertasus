@@ -86,7 +86,11 @@ def test_kong_yml_consumers(kong):
 
 
 def test_kong_yml_plugins_globais_e_do_painel(kong):
-    assert _plugins(kong, "jwt")[0]["config"] == {"claims_to_verify": ["exp"]}
+    assert _plugins(kong, "jwt")[0]["config"] == {
+        "claims_to_verify": ["exp"],
+        "uri_param_names": [],  # JWT só pelo cabeçalho Authorization, nunca pela URL
+        "cookie_names": [],
+    }
 
     globais = [p for p in _plugins(kong, "rate-limiting") if "consumer" not in p]
     assert globais[0]["config"] == {"second": 20, "limit_by": "consumer", "policy": "local"}
@@ -123,6 +127,33 @@ def test_mestre_vem_do_env_ignorando_comentarios_e_aspas(tmp_path):
     arquivo = tmp_path / ".env"
     arquivo.write_text(f'# comentário\nOUTRA=1\nJWT_SEGREDO_MESTRE="{MESTRE}"\n', encoding="utf-8")
     assert gt.obter_segredo_mestre({}, arquivo) == MESTRE
+
+
+def test_mestre_de_exemplo_do_env_example_e_recusado(tmp_path):
+    exemplo = "troque-por-um-segredo-aleatorio-de-64-caracteres"
+    with pytest.raises(gt.ErroConfiguracao, match="secrets.token_hex"):
+        gt.obter_segredo_mestre({"JWT_SEGREDO_MESTRE": exemplo}, tmp_path / ".env")
+    arquivo = tmp_path / ".env"
+    arquivo.write_text(f"JWT_SEGREDO_MESTRE={exemplo}\n", encoding="utf-8")
+    with pytest.raises(gt.ErroConfiguracao, match="secrets.token_hex"):
+        gt.obter_segredo_mestre({}, arquivo)
+
+
+@pytest.mark.parametrize(
+    "linha, esperado",
+    [
+        ('X="abc" # c', "abc"),
+        ("X='abc'   # c", "abc"),
+        ('X="abc"', "abc"),
+        ('X="a # b"', "a # b"),
+        ("X=abc # c", "abc"),
+        ("export X=abc", "abc"),
+    ],
+)
+def test_ler_valor_env_aspas_e_comentario(tmp_path, linha, esperado):
+    arquivo = tmp_path / ".env"
+    arquivo.write_text(linha + "\n", encoding="utf-8")
+    assert gt._ler_valor_env(arquivo, "X") == esperado
 
 
 def test_ambiente_tem_precedencia_sobre_env(tmp_path):
