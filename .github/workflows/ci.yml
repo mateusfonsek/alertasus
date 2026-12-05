@@ -97,7 +97,14 @@ jobs:
           set -a; . ./.env; set +a
           export INGESTAO_URL=http://localhost:8001
           export RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@localhost:5672/"
-          pytest -v tests/integration
+          saida="$RUNNER_TEMP/pytest-direto.txt"
+          set -o pipefail
+          pytest -v -rs tests/integration 2>&1 | tee "$saida"
+          # Evita "verde por engano": nenhum teste de ingestão pode ter sido pulado,
+          # exceto o do banco (depende da tabela `casos`, da Frente 3).
+          if grep -E "test_ingestao\.py::.* SKIPPED" "$saida" | grep -v "test_t4_caso_contado_uma_unica_vez_no_banco"; then
+            echo "::error::testes de ingestão foram pulados"; exit 1
+          fi
 
       - name: Testes de integração (modo Gateway)
         run: |
@@ -114,12 +121,17 @@ jobs:
           saida="$RUNNER_TEMP/pytest-gateway.txt"
           set -o pipefail
           pytest -v -rs tests/integration 2>&1 | tee "$saida"
+          # Evita "verde por engano": nenhum teste de ingestão pode ter sido pulado,
+          # exceto o do banco (depende da tabela `casos`, da Frente 3).
+          if grep -E "test_ingestao\.py::.* SKIPPED" "$saida" | grep -v "test_t4_caso_contado_uma_unica_vez_no_banco"; then
+            echo "::error::testes de ingestão foram pulados"; exit 1
+          fi
           # Evita "verde por engano": o T8 não pode ter sido pulado nem estar ausente.
           if grep -E "SKIPPED.*test_t8|test_t8.*SKIPPED" "$saida"; then
             echo "::error::testes do T8 foram pulados no modo Gateway"; exit 1
           fi
-          test "$(grep -cE 'test_t8_.* PASSED' "$saida")" -eq 8 \
-            || { echo "::error::esperados 8 testes T8 aprovados"; exit 1; }
+          test "$(grep -cE 'test_t8_.* PASSED' "$saida")" -eq 9 \
+            || { echo "::error::esperados 9 testes T8 aprovados"; exit 1; }
 
       - name: Logs dos contêineres
         if: failure()
@@ -185,7 +197,7 @@ jobs:
           exit-code: "0"
 
       - name: SBOM da Ingestão (SPDX JSON)
-        uses: anchore/sbom-action@v0.17.9
+        uses: anchore/sbom-action@df80a981bc6edbc4e220a492d3cbe9f5547a6e75 # v0.17.9
         with:
           image: alertasus-ingestion:ci
           format: spdx-json
@@ -193,7 +205,7 @@ jobs:
           upload-artifact: false
 
       - name: Publicar SBOM
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom-ingestao
           path: sbom-ingestao.spdx.json
