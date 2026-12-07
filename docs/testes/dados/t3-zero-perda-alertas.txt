@@ -1,6 +1,6 @@
 # T3 — zero perda (Serviço de Alertas)
 # data: 2026-12-07T02:50Z | commit: 8dd351c + script do T3 (commit "test: T3") | máquina: Apple M5, 10 CPUs, Docker com 10 CPUs e 7936 MiB | macOS 26.4.1
-# comando: python tests/resilience/t3_zero_perda.py --servico alerts (modo direto, INGESTAO_URL=http://localhost:8001)
+# comando: python tests/resilience/t3_zero_perda.py --consumidor alerts (modo direto, INGESTAO_URL=http://localhost:8001)
 
 T3 — zero perda | consumidor: alerts | fila: alertas.notificacoes | tabela: alertas_processadas
 carga: 100/s por 120s; alerts parado de t=20s a t=80s

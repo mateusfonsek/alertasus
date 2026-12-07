@@ -1,12 +1,17 @@
-"""T3 — Zero perda: derruba um consumidor durante a carga e confere a contagem.
+"""T3 — Zero perda: derruba um contêiner durante a carga e confere a contagem.
 
-Envia notificações pela Ingestão em ritmo constante, para o contêiner do
-consumidor no meio da carga, religa depois de um tempo e espera a fila drenar.
-Passa se cada notificação aceita (202) estiver gravada exatamente uma vez na
-tabela do consumidor.
+Envia notificações pela Ingestão em ritmo constante, para um contêiner no meio
+da carga (o consumidor ou o próprio RabbitMQ), religa depois de um tempo e
+espera a fila drenar. Passa se cada notificação aceita (202) estiver gravada
+exatamente uma vez na tabela do consumidor.
 
-    python tests/resilience/t3_zero_perda.py --servico alerts
-    python tests/resilience/t3_zero_perda.py --servico aggregation   # Frente 3
+    python tests/resilience/t3_zero_perda.py --consumidor alerts
+    python tests/resilience/t3_zero_perda.py --consumidor alerts --parar rabbitmq
+    python tests/resilience/t3_zero_perda.py --consumidor aggregation   # Frente 3
+
+Com o consumidor parado, as mensagens ficam retidas na fila. Com o RabbitMQ
+parado, a Ingestão responde 503 (a unidade reenvia depois) e o que já tinha sido
+aceito precisa sobreviver no volume do broker.
 
 Variáveis de ambiente: INGESTAO_URL (padrão http://localhost:8001), DATABASE_URL,
 RABBITMQ_USER, RABBITMQ_PASS, RABBITMQ_API_URL (padrão http://localhost:15672)
@@ -36,7 +41,7 @@ UNIDADES = 50
 MUNICIPIOS = ("2507507", "2504009", "2513703", "2501807", "2503209")
 AGRAVOS = ("dengue", "chikungunya", "sindrome_gripal")
 
-# Contêiner do consumidor -> (fila que ele consome, tabela com uma linha por notificação)
+# Consumidor (nome no Compose) -> (fila que ele consome, tabela com uma linha por notificação)
 CONSUMIDORES = {
     "alerts": ("alertas.notificacoes", "alertas_processadas"),
     "aggregation": ("agregacao.notificacoes", "casos"),
@@ -59,13 +64,20 @@ class Execucao:
 
 def _argumentos() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--servico", choices=list(CONSUMIDORES), default="alerts")
+    parser.add_argument("--consumidor", choices=list(CONSUMIDORES), default="alerts")
+    parser.add_argument(
+        "--parar",
+        choices=[*CONSUMIDORES, "rabbitmq"],
+        help="contêiner derrubado durante a carga (padrão: o próprio consumidor)",
+    )
     parser.add_argument("--taxa", type=float, default=100.0, help="notificações/s")
     parser.add_argument("--duracao", type=float, default=120.0, help="segundos de carga")
     parser.add_argument("--parar-em", type=float, default=20.0, help="segundos")
     parser.add_argument("--parado-por", type=float, default=60.0, help="segundos")
     parser.add_argument("--drenagem", type=float, default=180.0, help="espera máxima (s)")
-    return parser.parse_args()
+    args = parser.parse_args()
+    args.parar = args.parar or args.consumidor
+    return args
 
 
 def _cabecalhos_por_unidade() -> list[dict]:
@@ -139,18 +151,18 @@ def _mensagens_na_fila(fila: str) -> int:
 
 async def derrubar_e_religar(args, fila: str, execucao: Execucao) -> None:
     await asyncio.sleep(args.parar_em)
-    await asyncio.to_thread(_compose, "stop", args.servico)
-    execucao.registrar(f"{args.servico} parado")
+    await asyncio.to_thread(_compose, "stop", args.parar)
+    execucao.registrar(f"{args.parar} parado")
 
     fim = time.monotonic() + args.parado_por
     while time.monotonic() < fim:
-        mensagens = await asyncio.to_thread(_mensagens_na_fila, fila)
-        execucao.fila_maxima = max(execucao.fila_maxima, mensagens)
+        if args.parar != "rabbitmq":
+            mensagens = await asyncio.to_thread(_mensagens_na_fila, fila)
+            execucao.fila_maxima = max(execucao.fila_maxima, mensagens)
         await asyncio.sleep(2)
-    execucao.registrar(
-        f"{args.servico} religado; {execucao.fila_maxima} mensagens retidas em {fila}"
-    )
-    await asyncio.to_thread(_compose, "start", args.servico)
+    await asyncio.to_thread(_compose, "start", args.parar)
+    retidas = f"; {execucao.fila_maxima} mensagens retidas em {fila}"
+    execucao.registrar(f"{args.parar} religado" + (retidas if execucao.fila_maxima else ""))
 
 
 def contar_gravadas(tabela: str, ids: list[str]) -> int:
@@ -172,11 +184,11 @@ def esperar_drenagem(args, fila: str, tabela: str, execucao: Execucao) -> int:
 
 
 async def principal(args) -> int:
-    fila, tabela = CONSUMIDORES[args.servico]
+    fila, tabela = CONSUMIDORES[args.consumidor]
     execucao = Execucao()
     print(
-        f"T3 — zero perda | consumidor: {args.servico} | fila: {fila} | tabela: {tabela}\n"
-        f"carga: {args.taxa:g}/s por {args.duracao:g}s; {args.servico} parado de "
+        f"T3 — zero perda | consumidor: {args.consumidor} | fila: {fila} | tabela: {tabela}\n"
+        f"carga: {args.taxa:g}/s por {args.duracao:g}s; {args.parar} parado de "
         f"t={args.parar_em:g}s a t={args.parar_em + args.parado_por:g}s\n",
         flush=True,
     )
@@ -188,12 +200,15 @@ async def principal(args) -> int:
 
     aceitas = len(execucao.aceitas)
     perdidas = aceitas - gravadas
-    passou = perdidas == 0 and aceitas > 0 and execucao.fila_maxima > 0
+    # Com o consumidor parado, a fila precisa ter retido mensagens; senão a queda
+    # não aconteceu durante a carga e o teste não provou nada.
+    reteve = args.parar == "rabbitmq" or execucao.fila_maxima > 0
+    passou = perdidas == 0 and aceitas > 0 and reteve
     respostas = ", ".join(f"{k}: {v}" for k, v in sorted(execucao.respostas.items()))
     linhas = {
         "respostas da Ingestão": respostas,
         "aceitas (202)": aceitas,
-        "retidas na fila (máximo)": execucao.fila_maxima,
+        "retidas na fila (máximo)": execucao.fila_maxima or "não medido (broker parado)",
         f"gravadas em {tabela}": gravadas,
         "perdidas": perdidas,
     }
@@ -202,7 +217,7 @@ async def principal(args) -> int:
         "\nResultado\n"
         + "".join(f"  {nome:<{largura}}{valor}\n" for nome, valor in linhas.items())
         + f"  T3 {'PASSOU' if passou else 'FALHOU'}: "
-        "contagem gravada = total aceito, com o consumidor fora do ar durante a carga"
+        f"contagem gravada = total aceito, com {args.parar} fora do ar durante a carga"
     )
     return 0 if passou else 1
 
