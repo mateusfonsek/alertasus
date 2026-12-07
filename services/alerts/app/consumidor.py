@@ -18,7 +18,11 @@ from collections.abc import Awaitable, Callable
 from time import perf_counter
 
 import aio_pika
-from aio_pika.abc import AbstractIncomingMessage, AbstractRobustConnection
+from aio_pika.abc import (
+    AbstractIncomingMessage,
+    AbstractQueue,
+    AbstractRobustConnection,
+)
 
 from app.metricas import DLQ, EVENTOS, PROCESSAMENTO_SEGUNDOS
 
@@ -179,7 +183,7 @@ class ConexaoRabbitMQ:
         self._prefetch = prefetch
         self._conexao: AbstractRobustConnection | None = None
         self._canal = None
-        self._consumindo = False
+        self._fila: AbstractQueue | None = None
 
     async def conectar(self, tentativas: int, intervalo_s: float) -> None:
         for tentativa in range(1, tentativas + 1):
@@ -208,13 +212,15 @@ class ConexaoRabbitMQ:
 
     async def consumir(self, fila: str, consumidor: ConsumidorComRetry) -> None:
         # ensure=True: falha na partida se a topologia (ADR 0007) não foi aplicada.
-        queue = await self._canal.get_queue(fila, ensure=True)
-        await queue.consume(consumidor.tratar)
-        self._consumindo = True
+        # A referência em self._fila é obrigatória: o canal robusto guarda as filas
+        # num WeakSet, e uma fila sem referência forte é coletada e deixa de ter o
+        # consumidor restaurado quando a conexão com o broker volta.
+        self._fila = await self._canal.get_queue(fila, ensure=True)
+        await self._fila.consume(consumidor.tratar)
 
     def pronto(self) -> bool:
         return (
-            self._consumindo
+            self._fila is not None
             and self._conexao is not None
             and not self._conexao.is_closed
         )
