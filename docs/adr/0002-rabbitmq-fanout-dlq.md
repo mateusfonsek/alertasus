@@ -1,6 +1,6 @@
 ### ADR 0002 — RabbitMQ com fanout e Dead-Letter Queue
 
-**Status:** Aceito — infraestrutura preparada; topologia de negócio pendente.
+**Status:** Aceito — implementado no Projeto 03; o desenho de retry e DLQ está detalhado no [ADR 0007](0007-topologia-retry-dlq.md).
 
 **Contexto e problema:** Cada notificação deve alimentar pelo menos dois processamentos independentes: a atualização das agregações e a verificação de limiares para geração de alertas. O produtor não deve precisar conhecer a implementação ou a disponibilidade de cada consumidor. Além disso, uma falha temporária não deve descartar o evento, enquanto uma mensagem inválida não deve ser repetida indefinidamente e bloquear a fila.
 
@@ -36,4 +36,10 @@
 - é necessário monitorar tamanho das filas, idade das mensagens e volume da DLQ;
 - a ordem global dos eventos não é garantida entre consumidores independentes.
 
-**Relação com a implementação:** O container RabbitMQ, suas portas e sua URL interna já estão definidos no `docker-compose.yml`. A exchange, as filas, os consumidores, as confirmações e a DLQ ainda não foram implementados nesta base.
+**Relação com a implementação:**
+
+- **Exchange:** a Ingestão publica na exchange fanout `notificacoes` com *publisher confirms* e `mandatory`.
+- **Filas:** a exchange entrega uma cópia a `agregacao.notificacoes` e outra a `alertas.notificacoes`. Cada uma tem a própria fila de retry (TTL de 5 s) e a própria DLQ, declaradas em [`infra/rabbitmq/definitions.json`](../../infra/rabbitmq/definitions.json) e aplicadas pelo serviço `rabbitmq-topologia` do Compose ([ADR 0007](0007-topologia-retry-dlq.md)).
+- **Consumidores:** o Serviço de Alertas consome a fila dele com `ack` manual, retry e DLQ. O Serviço de Agregação (Frente 3) segue o mesmo desenho.
+- **Independência comprovada:** no T3, o Serviço de Alertas ficou 60 s fora do ar durante a carga. As mensagens ficaram retidas na fila dele, a Ingestão continuou respondendo `202`, e nada se perdeu quando ele voltou ([resultado](../testes/dados/t3-zero-perda-alertas.txt)).
+- **Inválidas:** o T5 confere que 100% das mensagens inválidas terminam na DLQ, com o motivo no cabeçalho.
