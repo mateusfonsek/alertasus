@@ -4,7 +4,7 @@ Sistema distribuído, orientado a eventos, para receber notificações de agravo
 
 > **Disciplina:** Engenharia de Sistemas Distribuídos (2026.2), UFPB
 > **Entrega atual:** Projeto 03 (11/12/2026), código funcional com testes e documentação final, em andamento.
-> **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão e a infraestrutura (RabbitMQ, PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T8) e de carga (T1 e T6). Os serviços de Agregação, Alertas e Consulta ainda são esqueletos com health check.
+> **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão, o Serviço de Alertas e a infraestrutura (RabbitMQ com filas, retry e DLQ; PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T4, T5, T8 e T9), de resiliência (T3) e de carga (T1 e T6). Os serviços de Agregação e Consulta ainda são esqueletos com health check.
 > **Stack:** veja [docs/stack.md](docs/stack.md) para tecnologias configuradas, instruções locais e itens ainda planejados.
 > **Documentação:** o índice está em [docs/README.md](docs/README.md). A entrega anterior ([entrega-2.2.md](docs/entrega-2/entrega-2.2.md)) é um registro histórico do Projeto 02.
 
@@ -78,13 +78,13 @@ São cinco padrões da Seção 5 do enunciado, cobrindo quatro áreas. O mínimo
 
 | Camada | Tecnologia | Situação |
 |---|---|---|
-| Serviços | Python 3.12 com FastAPI | Ingestão implementada; Agregação, Alertas e Consulta são esqueletos com `/health` |
-| Mensageria | RabbitMQ 3.13 (fanout exchange e DLQ nativas) | Broker no Compose; topologia pendente |
-| Dados | PostgreSQL 16 (Materialized Views) e Redis 7 (cache de consultas) | No Compose; modelo de dados e cache pendentes |
+| Serviços | Python 3.12 com FastAPI | Ingestão e Alertas implementados; Agregação e Consulta são esqueletos com `/health` |
+| Mensageria | RabbitMQ 3.13 (fanout exchange e DLQ nativas) | Topologia com fila, retry e DLQ por consumidor ([ADR 0007](docs/adr/0007-topologia-retry-dlq.md)) |
+| Dados | PostgreSQL 16 (Materialized Views) e Redis 7 (cache de consultas) | Tabelas do Serviço de Alertas e idempotência no Redis em uso; views e cache pendentes |
 | Gateway | Kong 3.9.5 em modo DB-less ([ADR 0005](docs/adr/0005-api-gateway-kong.md)) | No Compose (JWT, ACL, rate limiting e métricas) |
 | Painel e observabilidade | Grafana e Prometheus | Planejado |
 | Infra e CI | Docker Compose e GitHub Actions | Em uso |
-| Testes de carga | k6 | Scripts T1 e T6 em `tests/load/` |
+| Testes de carga e resiliência | k6 e Python | Scripts T1 e T6 em `tests/load/`; T3 (zero perda) em `tests/resilience/` |
 
 Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.md).
 
@@ -115,9 +115,11 @@ Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.
 | [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md) | Documento consolidado do Projeto 02: C4, ADRs, stack, padrões, setup, divisão de responsabilidades e uso de IA |
 | [`docs/c4/`](docs/c4/) | Diagramas C4 níveis 1 (contexto) e 2 (containers) |
 | [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e itens pendentes |
-| [`docs/adr/`](docs/adr/) | ADRs em arquivos individuais (0001 a 0006) |
-| [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas dos testes T6 (isolamento) e T8 (autenticação) |
+| [`docs/adr/`](docs/adr/) | ADRs em arquivos individuais (0001 a 0007) |
+| [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas dos testes T3 (zero perda), T6 (isolamento), T8 (autenticação) e T9 (alerta de surto) |
 | [`docs/contratos/`](docs/contratos/) | Contrato da notificação: API de envio, evento no RabbitMQ e obrigações dos consumidores |
+| [`docs/trade-offs.md`](docs/trade-offs.md) | Tabela consolidada das decisões: ganho, custo e quando mudaríamos |
+| [`services/alerts/`](services/alerts/README.md) | Serviço de Alertas: retry, DLQ, limiares, tabelas e métricas |
 
 ## Como executar
 
@@ -187,7 +189,17 @@ curl -i -X POST http://localhost:8000/api/v1/notificacoes \
       }'
 ```
 
-Sem token ou com token inválido a resposta é `401`. Enquanto nenhuma fila estiver ligada à exchange `notificacoes` (as filas são da Frente 2), a Ingestão responde `503` de propósito, para não perder a notificação. Com a fila ligada, a resposta é `202`.
+A resposta é `202`. Sem token ou com token inválido, é `401`. Se o RabbitMQ estiver fora do ar, a Ingestão responde `503` de propósito, para a unidade reenviar em vez de a notificação se perder. As filas ligadas à exchange `notificacoes` são criadas pelo serviço `rabbitmq-topologia` antes de a Ingestão subir ([ADR 0007](docs/adr/0007-topologia-retry-dlq.md)).
+
+### Ver os alertas disparados
+
+O cenário `surto` do simulador (abaixo) concentra casos de dengue em Mangabeira e dispara um alerta quando a região atinge o limiar (50, por padrão). Para ver os alertas:
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM alertas ORDER BY disparado_em DESC"'
+```
+
+Na interface do RabbitMQ, as filas `alertas.dlq` e `agregacao.dlq` guardam as mensagens que não puderam ser processadas, com o motivo no cabeçalho `x-motivo`. Os limiares, o retry e a DLQ estão descritos no [README do Serviço de Alertas](services/alerts/README.md).
 
 ### Simulador de unidades
 
@@ -213,7 +225,7 @@ docker compose --profile demo run --rm simulator --tokens /gateway/tokens.json -
 
 As demais portas (Ingestão, Agregação, Alertas, Consulta, AMQP, PostgreSQL, Redis, métricas do Kong) ficam só na rede interna do Compose.
 
-O `docker-compose.dev.yml` re-publica portas internas (5672, 5432, 6379 e a Ingestão direta em 8001) para depuração e testes. **Não use na demonstração:** a porta 8001 acessa a Ingestão sem o Gateway e permite falsificar o cabeçalho `X-Consumer-Username`.
+O `docker-compose.dev.yml` re-publica portas internas (5672, 5432, 6379, a Ingestão direta em 8001 e o `/ready` e `/metrics` do Serviço de Alertas em 8003) para depuração e testes. **Não use na demonstração:** a porta 8001 acessa a Ingestão sem o Gateway e permite falsificar o cabeçalho `X-Consumer-Username`.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
@@ -225,7 +237,7 @@ Acesse [http://localhost:15672](http://localhost:15672/) no navegador, com o `RA
 
 ### Rodar os testes
 
-Os testes de integração (incluindo o T8, de autenticação) e de carga (T1 e T6, com k6) ficam em `tests/` e estão descritos em [`tests/README.md`](tests/README.md), com os comandos de cada um.
+Os testes de integração (T4, T5, T8 e T9), de resiliência (T3, que derruba um contêiner durante a carga) e de carga (T1 e T6, com k6) ficam em `tests/` e estão descritos em [`tests/README.md`](tests/README.md), com os comandos de cada um.
 
 Os testes unitários de cada serviço rodam localmente com um ambiente virtual:
 
@@ -233,7 +245,7 @@ Os testes unitários de cada serviço rodam localmente com um ambiente virtual:
 python3 -m venv .venv
 source .venv/bin/activate
 
-cd services/ingestion
+cd services/ingestion      # ou services/alerts
 pip install -r requirements.txt
 ruff check .
 pytest -q
@@ -250,10 +262,11 @@ docker compose down -v     # para os containers e apaga também o volume (zera o
 
 ```text
 alertasus/
-├── docker-compose.yml           # orquestração dos 8 containers (+ simulador no perfil demo)
+├── docker-compose.yml           # 8 containers + rabbitmq-topologia (execução única) + simulador (perfil demo)
 ├── docker-compose.dev.yml       # portas internas para depuração (não usar na demonstração)
 ├── .env.example                 # modelo do .env (segredos não versionados)
 ├── gateway/                     # kong.yml e tokens.json gerados (não versionados)
+├── infra/rabbitmq/              # topologia do RabbitMQ (filas, retry e DLQ)
 ├── scripts/gerar_tokens.py      # gera kong.yml e os JWT das unidades
 ├── .github/workflows/ci.yml     # pipeline de CI
 ├── services/
@@ -268,14 +281,16 @@ alertasus/
 ├── simulator/                   # simulador de unidades de saúde (dados sintéticos)
 ├── tests/
 │   ├── integration/             # testes contra o ambiente do Compose
-│   └── load/                    # scripts k6
+│   ├── load/                    # scripts k6
+│   └── resilience/              # T3: derruba contêineres durante a carga
 └── docs/
     ├── c4/                      # diagramas C4 níveis 1 e 2
     ├── adr/                     # ADRs, um arquivo por decisão
     ├── contratos/               # contrato da notificação e esquemas JSON
     ├── entrega-2/               # documentação consolidada do Projeto 02
-    ├── testes/dados/            # saídas brutas dos testes (T6 e T8)
-    └── stack.md                 # stack configurado e itens pendentes
+    ├── testes/dados/            # saídas brutas dos testes (T3, T6, T8 e T9)
+    ├── stack.md                 # stack configurado e itens pendentes
+    └── trade-offs.md            # decisões: ganho, custo e quando mudaríamos
 ```
 
 ## Ferramentas de IA utilizadas
@@ -329,10 +344,59 @@ Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatr
 
 ### Frente 2 — Mateus: mensageria, confiabilidade e Alertas
 
-- **Ferramentas:** _A preencher pelo(a) integrante._
-- **Onde atuou:** _A preencher pelo(a) integrante._
-- **Como foi orientada:** _A preencher pelo(a) integrante._
-- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+- **Ferramentas:** Claude Code (Anthropic), com o modelo Claude Opus 5.5, numa única sessão de agente, usada pelo Mateus.
+- **Onde atuou:**
+  - **pesquisa:** leitura do enunciado no SIGAA, do plano da equipe e do código da Ingestão, usado como referência de padrões;
+  - **geração de código:**
+    - a topologia em `infra/rabbitmq/definitions.json` e o serviço `rabbitmq-topologia` no Compose;
+    - o Serviço de Alertas (`services/alerts`): consumidor com retry e DLQ, processador, repositório, esquema SQL e métricas;
+    - o ajuste no job de integração do CI;
+  - **testes:**
+    - os testes unitários dos Alertas (43);
+    - o T5 e o T9 em pytest;
+    - o script do T3;
+  - **execução e diagnóstico:**
+    - testes manuais de retry (PostgreSQL parado) e de restart do broker;
+    - execução do T3, do T5 e do T9, e registro das saídas em `docs/testes/dados/`;
+  - **redação:**
+    - o ADR 0007 e a atualização dos ADRs 0001 a 0004 e 0006;
+    - o `docs/trade-offs.md`;
+    - os READMEs do serviço e da topologia;
+    - as seções de testes, o `stack.md` e as linhas do C4 referentes ao broker e aos Alertas.
+- **Como foi orientada:**
+  - **contexto:** o Mateus deu ao agente:
+    - acesso ao SIGAA, com o login feito por ele no navegador, para ler o enunciado e o prazo;
+    - o plano da equipe para o Projeto 03, com as atribuições da Frente 2 (topologia, Serviço de Alertas, T3, T5, T9, ADR 0007 e trade-offs);
+  - **instruções:**
+    - seguir os padrões do repositório e manter o código limpo;
+    - trabalhar numa branch própria, com commits pequenos e sem coautoria, e abrir um PR;
+    - validar tudo ponta a ponta antes de considerar pronto;
+  - **autonomia:** o agente decidiu sozinho, escolhendo a alternativa mais recomendada e registrando no ADR 0007 as decisões que divergiram do plano.
+- **Avaliação honesta:**
+  - **O que funcionou:**
+    - a topologia passou a existir antes de a Ingestão subir, e a Ingestão parou de responder `503` por falta de fila;
+    - no T3, com o Serviço de Alertas parado por 60 s a 100 notificações/s, as 12000 aceitas foram gravadas, sem perda;
+    - com o RabbitMQ parado por 30 s, as 8492 aceitas também foram gravadas;
+    - o T5 levou 100% das inválidas à DLQ com o motivo certo;
+    - o T9 disparou um único alerta ao atingir o limiar;
+    - os testes T4 e T8 continuaram passando nos modos direto e Gateway.
+  - **O que precisou ser corrigido:**
+    - **topologia na partida:** o plano previa carregar o `definitions.json` na partida do RabbitMQ, com o usuário no arquivo. O teste com a imagem mostrou que, nesse modo, o broker não cria o vhost nem o usuário do `.env`, o que obrigaria a versionar a senha. A topologia passou a ser aplicada por um contêiner de execução única, pela API de gerenciamento.
+    - **retry que não acontecia:** o primeiro teste de retry mostrou que o pool do PostgreSQL esperava até 30 s por uma conexão. As mensagens ficavam presas no consumidor, sem `ack`, e nunca passavam pela fila de retry. O tempo de espera caiu para 5 s.
+    - **número de tentativas:** o plano previa 3 tentativas. Com o TTL de 5 s, a janela seria de cerca de 10 s, igual à queda prevista no T11 (Frente 3). Passou para 5 tentativas, que cobrem cerca de 40 s.
+    - **consumidor perdido após restart do broker:** a demonstração com o simulador revelou o defeito mais sério. Depois de um restart do RabbitMQ, o serviço reconectava sem consumidor, as mensagens ficavam paradas na fila e o `/ready` continuava respondendo `200`. A causa: o aio-pika guarda as filas a restaurar num `WeakSet`, e a fila era uma variável local. Foi corrigido mantendo a referência, e o T3 ganhou a opção `--parar rabbitmq` para cobrir esse caso.
+    - **interpolação no Compose:** o valor padrão de `LIMIARES` em JSON dentro de `${...:-...}` arriscava quebrar a interpolação do Compose por causa das chaves. O padrão foi para o código.
+    - **afirmações sem evidência:** a primeira versão do ADR 0007 afirmava coisas que não tinham sido verificadas: o comportamento do `x-death` no RabbitMQ 4 e o Prometheus já coletando as métricas. Os trechos foram reescritos para o que é verificável.
+  - **O que foi descartado:**
+    - carregar a topologia na partida do broker, porque exigiria versionar a senha;
+    - filas quorum, que num nó só não replicam;
+    - o plugin de mensagens atrasadas, por ser da comunidade e não vir na imagem;
+    - uma biblioteca Python compartilhada para o consumidor, porque o plano da equipe preferiu a cópia, registrada em `trade-offs.md`.
+  - **Limitações reconhecidas:**
+    - todos os testes rodaram numa única máquina, com o gerador de carga disputando CPU com o ambiente;
+    - o T3 foi executado em modo direto (porta 8001), sem o Gateway;
+    - como a Agregação ainda não existe, o T5 da DLQ da Agregação fica pulado e o T3 foi feito só com os Alertas. O script já aceita `--consumidor aggregation`;
+    - numa das execuções, o Kong devolveu um `404` porque usou o IP antigo da Ingestão, recriada por um `docker compose run` sem o `docker-compose.dev.yml`. A causa foi registrada para a Frente 5, e o `tests/README.md` orienta a usar os mesmos arquivos `-f`.
 
 ### Frente 3 — João Victor: dados, Agregação e Materialized Views
 
