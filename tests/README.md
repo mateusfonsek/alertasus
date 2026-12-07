@@ -6,6 +6,7 @@ Os testes unitários ficam dentro de cada serviço (`services/*/tests`) e rodam 
 |---|---|---|
 | [`integration/`](integration/) | Integração, contra o Docker Compose em execução | pytest |
 | [`load/`](load/) | Carga | k6 |
+| [`resilience/`](resilience/) | Resiliência: derruba contêineres durante a carga | Python (httpx, psycopg) + `docker compose` |
 
 Os resultados de cada execução vão para `docs/testes/dados/` (saídas brutas) e são consolidados em `docs/testes/resultados.md`.
 
@@ -31,6 +32,32 @@ Sem o ambiente no ar, os testes são **pulados** (não falham) e informam o moti
 | `test_corpo_fora_do_contrato_nao_e_publicado` | Contrato | `422` e nenhum evento |
 | `test_requisicao_sem_identificacao_da_unidade_e_recusada` | Segurança | `401` |
 | `test_t4_caso_contado_uma_unica_vez_no_banco` | T4 | Uma linha em `casos`; pulado até a tabela existir (Frente 3) |
+
+### Serviço de Alertas: T5 (inválidas na DLQ) e T9 (alerta de surto)
+
+[`integration/test_alertas.py`](integration/test_alertas.py) publica os eventos direto na exchange `notificacoes`, como a Ingestão faria. Assim, roda igual nos modos direto e Gateway e pode publicar mensagens que a Ingestão recusaria. Exige o Serviço de Alertas no ar (o `docker-compose.dev.yml` publica a prontidão dele em `localhost:8003`) e o `DATABASE_URL` com a senha do `.env`, como no bloco acima. O CI falha se algum desses testes for pulado, exceto o da DLQ da Agregação.
+
+| Teste | Critério | O que verifica |
+|---|---|---|
+| `test_t5_invalidas_terminam_na_dlq_dos_alertas` | T5 | JSON malformado, `tipo` errado, `versao` 2, campos ausentes e município `9999999`: 100% em `alertas.dlq`, com o `x-motivo` certo e nenhuma contada |
+| `test_t5_municipio_inexistente_aceito_pela_ingestao_vai_para_a_dlq` | T5 | Ponta a ponta: `9999999` recebe `202` na Ingestão (formato válido) e termina na DLQ (domínio inválido) |
+| `test_t5_invalidas_terminam_na_dlq_da_agregacao` | T5 | Mesma regra em `agregacao.dlq`; pulado enquanto a Agregação (Frente 3) não consome a fila |
+| `test_t9_alerta_unico_ao_atingir_o_limiar` | T9 | Limiar + 5 casos numa região, com 3 reenvios: contagem exata, um único alerta, com `total_no_disparo` igual ao limiar |
+| `test_t9_abaixo_do_limiar_nao_dispara` | T9 | Limiar − 1 casos: nenhum alerta |
+
+Variáveis: `ALERTAS_PRONTIDAO_URL` (padrão `http://localhost:8003/ready`) e `LIMIARES` (os mesmos do serviço; o padrão é igual ao dele).
+
+**T9 com o simulador** (demonstração, pelo Gateway): o cenário `surto` concentra os casos de dengue em Mangabeira. Com o limiar padrão (50), dispara um único alerta:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile demo run --rm simulator \
+  --tokens /gateway/tokens.json --cenario surto --taxa 20 --duracao 30
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM alertas"'
+```
+
+Use os mesmos arquivos `-f` com que o ambiente subiu. Um `docker compose run` sem o `docker-compose.dev.yml` recria RabbitMQ e Ingestão, porque as portas mudam, e o Kong pode continuar usando o IP antigo da Ingestão por alguns instantes.
+
+Saída de referência: [`t9-surto-simulador.txt`](../docs/testes/dados/t9-surto-simulador.txt).
 
 ### Modo Gateway e T8 (autenticação)
 
@@ -67,6 +94,41 @@ Os eventos são observados por uma **fila espiã**: uma fila temporária ligada 
 
 Variáveis de ambiente: `INGESTAO_URL` (padrão `http://localhost:8001`), `RABBITMQ_URL`, `DATABASE_URL`. No modo Gateway, defina `INGESTAO_URL` com a URL do Kong, `TOKEN_UNIDADE` com o JWT de uma unidade, `UNIDADE_ESPERADA` com o nome dela e `INGESTAO_PRONTIDAO_URL` com a prontidão direta (padrão: `INGESTAO_URL` + `/ready`).
 
+## Resiliência
+
+### T3 — Zero perda
+
+Meta: contagem gravada = total aceito, com um contêiner derrubado durante a carga. O script [`resilience/t3_zero_perda.py`](resilience/t3_zero_perda.py) envia notificações pela Ingestão em ritmo constante (100/s por 120 s), para o contêiner em t = 20 s, religa depois e espera a fila drenar. Ao final, confere se cada notificação que recebeu `202` está gravada na tabela do consumidor.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
+pip install -r tests/resilience/requirements.txt
+set -a; . ./.env; set +a
+export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}"
+
+python tests/resilience/t3_zero_perda.py --consumidor alerts                                   # Alertas parado 60 s
+python tests/resilience/t3_zero_perda.py --consumidor alerts --parar rabbitmq --parado-por 30  # broker parado 30 s
+python tests/resilience/t3_zero_perda.py --consumidor aggregation                              # Agregação (Frente 3)
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `--consumidor` | `alerts` | Define a fila e a tabela conferidas: `alertas_processadas` ou `casos` |
+| `--parar` | o consumidor | Contêiner derrubado: o consumidor ou `rabbitmq` |
+| `--taxa` / `--duracao` | `100` / `120` | Notificações por segundo e segundos de carga |
+| `--parar-em` / `--parado-por` | `20` / `60` | Quando parar e por quanto tempo |
+| `--drenagem` | `180` | Espera máxima, depois da carga, até todas as aceitas estarem gravadas |
+
+Variáveis: `INGESTAO_URL` (padrão `http://localhost:8001`), `DATABASE_URL`, `RABBITMQ_USER`, `RABBITMQ_PASS`, `RABBITMQ_API_URL` (padrão `http://localhost:15672`) e `TOKENS_ARQUIVO` (opcional; passa pelo Gateway com o JWT de cada unidade, 2 req/s por unidade, abaixo do limite).
+
+**Como ler o resultado:**
+
+- com o consumidor parado, `retidas na fila (máximo)` precisa ser maior que zero; senão a queda não aconteceu durante a carga e o teste falha;
+- com o broker parado, a Ingestão responde `503` durante a queda (a unidade reenviaria depois). Só as `202` contam: o que foi aceito antes da queda precisa sobreviver no volume do RabbitMQ;
+- `perdidas` precisa ser 0.
+
+Saídas de referência: [`t3-zero-perda-alertas.txt`](../docs/testes/dados/t3-zero-perda-alertas.txt) e [`t3-zero-perda-broker.txt`](../docs/testes/dados/t3-zero-perda-broker.txt).
+
 ## Carga (k6)
 
 ### T1 — Vazão de ingestão
@@ -82,7 +144,7 @@ Meta: ≥ 500 notificações/s com p95 da API < 200 ms. O script [`load/ingestao
 Antes de rodar:
 
 1. Subir o ambiente com `LOG_LEVEL=WARNING` na Ingestão, para que o log de cada notificação não pese na medição.
-2. Garantir que **existe ao menos uma fila ligada à exchange** `notificacoes` (topologia da Frente 2). Sem fila, a Ingestão responde `503` de propósito, para não perder notificações.
+2. As filas ligadas à exchange `notificacoes` são criadas pelo serviço `rabbitmq-topologia` antes de a Ingestão subir ([ADR 0007](../docs/adr/0007-topologia-retry-dlq.md)). Sem fila, a Ingestão responderia `503` de propósito, para não perder notificações. Enquanto a Agregação não consome, as mensagens se acumulam em `agregacao.notificacoes`; esvazie a fila entre execuções pela interface do RabbitMQ (*Purge*) se ela crescer demais.
 3. Anotar a máquina (CPU, memória, sistema operacional). O k6 roda na mesma máquina e disputa CPU com o ambiente.
 
 Forma recomendada: k6 em container, **na mesma rede do Compose**, acessando a Ingestão pelo nome do serviço. No Windows e no macOS, passar pelas portas publicadas no host (`localhost:8001`) acrescenta o encaminhamento de portas do Docker Desktop à latência medida.

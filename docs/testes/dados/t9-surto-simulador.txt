@@ -1,0 +1,42 @@
+# T9 — alerta de surto com o simulador (cenário surto, pelo Gateway)
+# data: 2026-12-07T03:01:07Z | commit: 4067287 | limiar de dengue: 50 (padrão do serviço)
+# preparo: TRUNCATE alertas, alertas_contagem, alertas_processadas e restart do Serviço de Alertas (ambiente local, dados sintéticos)
+# comando: docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile demo run --rm simulator --tokens /gateway/tokens.json --cenario surto --taxa 20 --duracao 30
+
+## Simulador
+Cenário: surto | alvo: http://kong:8000 | modo: gateway (JWT) | 600 envios a 20.0/s
+
+Enviadas: 600 em 29.96 s (20.0/s)
+Latência (ms): p50=6.8 p95=9.7 p99=12.0
+
+categoria          respostas                        esperado
+normal             202×311                          202
+surto              202×289                          202 (casos concentrados no foco; deve disparar alerta)
+
+## Alertas disparados
+ agravo | municipio_ibge |   bairro   | semana  | total_no_disparo | limiar 
+--------+----------------+------------+---------+------------------+--------
+ dengue | 2507507        | Mangabeira | 2026-49 |               50 |     50
+(1 row)
+
+## Contagem da região com alerta
+ agravo | municipio_ibge |   bairro   | semana  | total 
+--------+----------------+------------+---------+-------
+ dengue | 2507507        | Mangabeira | 2026-49 |   291
+(1 row)
+
+## Eventos processados x alertas
+ processadas | alertas 
+-------------+---------
+         600 |       1
+(1 row)
+
+## Log do disparo
+{"ts": "2026-12-07T03:01:18.529303+00:00", "nivel": "WARNING", "servico": "alerts", "logger": "alertasus.alertas", "msg": "alerta de surto disparado", "notificacao_id": "f8e3724c-36d0-45c6-aee1-187b3dbd608b", "agravo": "dengue", "municipio_ibge": "2507507", "bairro": "Mangabeira", "semana": "2026-49", "total": 50, "limiar": 50}
+
+## Métrica
+alertasus_eventos_processados_total{resultado="ok"} 600.0
+alertasus_eventos_processados_total{resultado="duplicada"} 0.0
+alertasus_eventos_processados_total{resultado="retry"} 0.0
+alertasus_eventos_processados_total{resultado="dlq"} 0.0
+alertasus_alertas_disparados_total{agravo="dengue"} 1.0
