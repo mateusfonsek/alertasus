@@ -33,3 +33,6 @@ Thumbs.db
 
 # Docker
 *.log
+# Gateway: arquivos gerados por scripts/gerar_tokens.py (contêm segredos)
+gateway/kong.yml
+gateway/tokens.json
