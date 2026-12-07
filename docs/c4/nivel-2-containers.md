@@ -15,7 +15,7 @@ flowchart TB
 
         ingestion["<b>Serviço de Ingestão</b><br/>[Python, FastAPI]<br/><br/>Valida a notificação, garante idempotência pelo ID e publica o evento no broker"]
 
-        broker[("<b>Broker de mensagens</b><br/>[RabbitMQ 3.13]<br/><br/>Exchange fanout com uma fila por consumidor + DLQ")]
+        broker[("<b>Broker de mensagens</b><br/>[RabbitMQ 3.13]<br/><br/>Exchange fanout com uma fila por consumidor + retry e DLQ")]
 
         aggregation["<b>Serviço de Agregação</b><br/>[Python, FastAPI]<br/><br/>Consome eventos e atualiza as Materialized Views por município, bairro e semana epidemiológica"]
 
@@ -78,9 +78,9 @@ Bordas tracejadas indicam containers planejados que ainda não estão no `docker
 |---|---|---|---|---|
 | API Gateway | Kong 3.9.5 (modo DB-less) | Ponto único de entrada. Valida o JWT de cada unidade, restringe as rotas por papel (plugin `acl`: unidades só notificam, painel só consulta) e aplica rate limiting por consumer (20 req/s por unidade, 200 para o painel; HTTP 429 no excesso). Expõe métricas em `kong:8100/metrics`, só na rede interna. A configuração é gerada por `scripts/gerar_tokens.py`. | 8000 | Implementado |
 | Serviço de Ingestão | Python 3.12, FastAPI | Valida o payload conforme o [contrato](../contratos/evento-notificacao.md), descarta reenvios pelo ID da notificação (Redis) e publica o evento com confirmação do broker. Responde rápido porque não processa nada além disso. | interna (8001 só com `docker-compose.dev.yml`) | Implementado |
-| Broker de mensagens | RabbitMQ 3.13 | Exchange fanout copia cada evento para uma fila por consumidor. Mensagens que esgotam as tentativas vão para a DLQ. | 15672 (UI); 5672 interna | No compose |
+| Broker de mensagens | RabbitMQ 3.13 | Exchange fanout copia cada evento para uma fila por consumidor. Cada fila tem uma fila de retry (TTL de 5 s) e uma DLQ ([ADR 0007](../adr/0007-topologia-retry-dlq.md)); a topologia é aplicada pelo contêiner `rabbitmq-topologia` antes de os serviços subirem. | 15672 (UI); 5672 interna | Implementado |
 | Serviço de Agregação | Python 3.12, FastAPI | Consome a fila de agregação e mantém as contagens por município, bairro e semana epidemiológica. | interna | Esqueleto no compose |
-| Serviço de Alertas | Python 3.12, FastAPI | Consome a fila de alertas, compara com o limiar configurado e registra o alerta. | interna | Esqueleto no compose |
+| Serviço de Alertas | Python 3.12, FastAPI | Consome a fila de alertas com retry e DLQ, mantém a própria contagem por agravo, região e semana (não depende da Agregação) e registra um alerta único quando o limiar do agravo é atingido ([README](../../services/alerts/README.md)). | interna (8003 só com `docker-compose.dev.yml`) | Implementado |
 | Banco de dados | PostgreSQL 16 | Armazena os casos processados, as Materialized Views e os alertas. | interna | No compose |
 | Serviço de Consulta | Python 3.12, FastAPI | API de leitura do painel. Só lê as views agregadas, com cache-aside no Redis. | interna | Esqueleto no compose |
 | Cache | Redis 7 | Guarda respostas de consulta com TTL curto para aliviar o Postgres e os IDs de notificações já vistas pela Ingestão ([ADR 0006](../adr/0006-idempotencia-notificacoes.md)). | interna | No compose |
@@ -96,8 +96,8 @@ Bordas tracejadas indicam containers planejados que ainda não estão no `docker
 2. O Gateway valida o token, verifica a permissão (ACL) e o limite da unidade e encaminha à **Ingestão**, com a unidade autenticada no cabeçalho `X-Consumer-Username` (o valor enviado pelo cliente é sobrescrito).
 3. A Ingestão valida o payload e reserva o ID da notificação no **Redis**; se o ID já foi visto, responde `duplicada` sem publicar. Caso contrário, publica o evento no **RabbitMQ**, espera a confirmação do broker e responde `202` à unidade.
 4. A exchange fanout entrega uma cópia à fila da **Agregação** e outra à fila de **Alertas**. Os dois consomem de forma independente: se um cair, o outro continua e as mensagens dele ficam retidas na fila.
-5. A Agregação atualiza as contagens no **PostgreSQL**. Alertas registra um alerta se o limiar for ultrapassado.
-6. Falhas transitórias são reprocessadas (retry). Mensagens inválidas ou que esgotam as tentativas vão para a **DLQ**.
+5. A Agregação atualiza as contagens no **PostgreSQL**. O Serviço de Alertas atualiza a própria contagem e registra um alerta único quando a região atinge o limiar.
+6. Falhas transitórias vão para a fila de retry e voltam depois de 5 s, até 5 tentativas. Mensagens inválidas vão direto para a **DLQ**, assim como as que esgotam as tentativas.
 
 **Leitura (painel):**
 
@@ -111,7 +111,7 @@ Bordas tracejadas indicam containers planejados que ainda não estão no `docker
 | Queues, PubSub e Messaging Fanout | Ingestão → exchange fanout → filas de Agregação e Alertas |
 | CQRS | Escrita entra pela Ingestão; leitura sai pelo Serviço de Consulta, que nunca escreve |
 | Materialized View | Agregação mantém as views no PostgreSQL; Consulta só lê as views |
-| Retry Pattern e DLQ | DLQ dentro do broker para mensagens que esgotam as tentativas |
+| Retry Pattern e DLQ | Fila de retry com TTL e DLQ por consumidor, dentro do broker ([ADR 0007](../adr/0007-topologia-retry-dlq.md)) |
 | API Gateway (autenticação, rate limiting) | Gateway entre unidades/painel e os serviços |
 | Cache-Aside (complementar) | Consulta ↔ Redis ↔ PostgreSQL |
 
