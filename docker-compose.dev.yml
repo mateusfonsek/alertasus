@@ -22,6 +22,10 @@ services:
     ports:
       - "127.0.0.1:8001:8000"     # Ingestão direta, sem autenticação
 
+  aggregation:
+    ports:
+      - "127.0.0.1:8002:8000"     # /ready e /metrics do Serviço de Agregação
+
   alerts:
     ports:
       - "127.0.0.1:8003:8000"     # /ready e /metrics do Serviço de Alertas
