@@ -103,7 +103,7 @@ jobs:
           pytest -v -rs tests/integration 2>&1 | tee "$saida"
           # Evita "verde por engano": com a Agregação no ar, nenhum teste de
           # ingestão (T4 no banco incluído) nem de T5/T9 pode ter sido pulado.
-          if grep -E "test_(ingestao|alertas)\.py::.* SKIPPED" "$saida"; then
+          if grep -E "test_(ingestao|alertas|agregacao)\.py::.* SKIPPED" "$saida"; then
             echo "::error::testes de integração foram pulados"; exit 1
           fi
 
@@ -125,7 +125,7 @@ jobs:
           pytest -v -rs tests/integration 2>&1 | tee "$saida"
           # Evita "verde por engano": com a Agregação no ar, nenhum teste de
           # ingestão (T4 no banco incluído) nem de T5/T9 pode ter sido pulado.
-          if grep -E "test_(ingestao|alertas)\.py::.* SKIPPED" "$saida"; then
+          if grep -E "test_(ingestao|alertas|agregacao)\.py::.* SKIPPED" "$saida"; then
             echo "::error::testes de integração foram pulados"; exit 1
           fi
           # Evita "verde por engano": o T8 não pode ter sido pulado nem estar ausente.
