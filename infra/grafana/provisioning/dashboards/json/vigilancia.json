@@ -10,7 +10,7 @@
       "datasource": {"type": "postgres", "uid": "PostgreSQL"},
       "targets": [{
         "refId": "A",
-        "rawSql": "SELECT replace(semana_epidemiologica, '-', '')::text AS time, count(*)::int AS cases FROM casos GROUP BY semana_epidemiologica ORDER BY semana_epidemiologica",
+        "rawSql": "SELECT replace(semana, '-', '')::text AS time, sum(total)::int AS cases FROM mv_casos_municipio_semana GROUP BY semana ORDER BY semana",
         "format": "time_series"
       }]
     },
@@ -21,7 +21,7 @@
       "datasource": {"type": "postgres", "uid": "PostgreSQL"},
       "targets": [{
         "refId": "A",
-        "rawSql": "SELECT bairro AS metric, count(*)::int AS value FROM casos GROUP BY bairro ORDER BY value DESC LIMIT 10",
+        "rawSql": "SELECT bairro AS metric, sum(total)::int AS value FROM mv_casos_bairro_semana GROUP BY bairro ORDER BY value DESC LIMIT 10",
         "format": "table"
       }]
     },

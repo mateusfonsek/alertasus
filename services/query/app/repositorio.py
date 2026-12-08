@@ -1,4 +1,8 @@
-"""Read-only PostgreSQL repository for query endpoints."""
+"""Read-only PostgreSQL repository for query endpoints.
+
+Lado de leitura do CQRS: os casos vêm das Materialized Views mantidas pelo
+Serviço de Agregação (ADR 0008), nunca da tabela casos.
+"""
 
 import asyncio
 from typing import Any
@@ -53,19 +57,18 @@ class RepositorioConsulta:
         se_ate: str | None,
     ) -> list[dict[str, Any]]:
         sql = """
-            SELECT semana_epidemiologica AS semana,
+            SELECT semana,
                    agravo,
                    municipio_ibge,
                    bairro,
-                   count(*)::integer AS total
-            FROM casos
+                   total
+            FROM mv_casos_bairro_semana
             WHERE (%s::text IS NULL OR agravo = %s)
               AND (%s::char(7) IS NULL OR municipio_ibge = %s)
               AND (%s::text IS NULL OR bairro = %s)
-              AND (%s::char(7) IS NULL OR semana_epidemiologica >= %s)
-              AND (%s::char(7) IS NULL OR semana_epidemiologica <= %s)
-            GROUP BY semana_epidemiologica, agravo, municipio_ibge, bairro
-            ORDER BY semana_epidemiologica, municipio_ibge, bairro
+              AND (%s::char(7) IS NULL OR semana >= %s)
+              AND (%s::char(7) IS NULL OR semana <= %s)
+            ORDER BY semana, municipio_ibge, bairro, agravo
         """
         params = (
             agravo,
@@ -90,11 +93,11 @@ class RepositorioConsulta:
         sql = """
             SELECT municipio_ibge,
                    bairro,
-                   count(*)::integer AS total
-            FROM casos
+                   sum(total)::integer AS total
+            FROM mv_casos_bairro_semana
             WHERE (%s::text IS NULL OR agravo = %s)
               AND (%s::char(7) IS NULL OR municipio_ibge = %s)
-              AND (%s::char(7) IS NULL OR semana_epidemiologica = %s)
+              AND (%s::char(7) IS NULL OR semana = %s)
             GROUP BY municipio_ibge, bairro
             ORDER BY total DESC, municipio_ibge, bairro
         """

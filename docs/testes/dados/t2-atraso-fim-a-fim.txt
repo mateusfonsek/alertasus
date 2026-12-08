@@ -1,0 +1,35 @@
+# T2 — atraso fim a fim (Serviço de Agregação)
+# data: 2026-12-08T19:15Z | commit: beb2058 (com alterações locais) | máquina: Linux-7.0.0-1020-azure-x86_64-with-glibc2.43 | x86_64 | 4 CPUs
+# comando: python tests/resilience/t2_atraso_fim_a_fim.py --carga k6 --k6-env TAXA_META=500
+# (anote CPU/memória do Docker ao copiar para docs/testes/resultados.md)
+
+carga: k6 | meta: p95 ≤ 10 s | métricas: http://localhost:8002/metrics
+
+  snapshot inicial: 0 observações acumuladas no histograma
+  $ docker run --rm --network alertasus_alertasus-net --user 1001:1001 -v /home/runner/work/alertasus/alertasus/tests/load:/scripts:ro -v /home/runner/work/alertasus/alertasus/docs/testes/dados:/dados -e ALVO_URL=http://ingestion:8000 -e TAXA_META=500 grafana/k6:0.54.0 run --quiet --summary-export /dados/t2-carga-k6.json /scripts/ingestao.js
+  código de saída: 99
+  resumo do k6: docs/testes/dados/t2-carga-k6.json
+  carga encerrada em 274.8 s; esperando a drenagem
+  drenagem encerrada em t=291.0 s
+
+Histograma atraso_fim_a_fim_segundos (delta da janela)
+  observações                              120018
+  média                                    2.93 s
+  p50                                      2.80 s
+  p95                                      5.74 s
+  p99                                      8.21 s
+  máximo (aproximado)                      entre 7.5 s e 10 s
+  fração ≤ 10 s (exata: limite de bucket)  100.00%
+  fila máxima (principal + retry)          2357
+  buckets do delta (le: contagem acumulada):
+    0.5: 1556, 1: 9573, 2: 33643, 3: 66732, 4: 97345, 5: 109886, 6: 115438, 7.5: 118345, 10: 120018, 15: 120018, 20: 120018, 30: 120018, 60: 120018, 120: 120018, 300: 120018, +Inf: 120018
+
+SQL: percentile_cont de (visivel_em − enviado_em) em casos da janela
+  casos          120018
+  p50            2.81 s
+  p95            5.60 s
+  p99            8.16 s
+  máximo         9.85 s
+  fração ≤ 10 s  100.00%
+
+  T2 PASSOU: p95 do atraso fim a fim 5.74 s (meta ≤ 10 s, 120018 observações)

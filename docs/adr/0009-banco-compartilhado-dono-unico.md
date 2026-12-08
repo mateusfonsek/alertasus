@@ -1,6 +1,6 @@
 ### ADR 0009 — Banco compartilhado com tabelas de dono único
 
-**Status:** Aceito — implementado no Projeto 03 (decisão D3) para Alertas e Agregação; leitura das views pela Consulta pendente (Frente 4).
+**Status:** Aceito — implementado no Projeto 03 (decisão D3): Alertas e Agregação escrevem nas próprias tabelas; Consulta e Grafana leem as views e a tabela `alertas`.
 
 **Contexto e problema:** O [ADR 0001](0001-microsservicos-cqrs.md) separa o sistema em microsserviços com CQRS, e o [ADR 0003](0003-postgresql-redis-materialized-views.md) escolheu o PostgreSQL como fonte persistente. Faltava decidir como os serviços dividem o banco:
 
@@ -28,9 +28,9 @@ O plano original da Frente 3 previa scripts SQL em `infra/postgres/init/`, monta
 | `alertas_contagem` | Alertas | Alertas |
 | `alertas` | Alertas | Consulta, Grafana |
 | `municipios` (seed com os 8 municípios da seção 4 do contrato) | Agregação | Agregação |
-| `casos` | Agregação | Agregação; hoje também Consulta e Grafana (ver abaixo) |
-| `mv_casos_bairro_semana` | Agregação (refresh, [ADR 0008](0008-refresh-materialized-views.md)) | Consulta (pendente) |
-| `mv_casos_municipio_semana` | Agregação (refresh) | Consulta (pendente) |
+| `casos` | Agregação | Agregação |
+| `mv_casos_bairro_semana` | Agregação (refresh, [ADR 0008](0008-refresh-materialized-views.md)) | Consulta, Grafana |
+| `mv_casos_municipio_semana` | Agregação (refresh) | Grafana |
 
 1. **Esquema por serviço, aplicado na partida.** Cada serviço versiona o próprio `esquema.sql` junto do seu código ([`services/alerts/app/esquema.sql`](../../services/alerts/app/esquema.sql) e [`services/aggregation/app/esquema.sql`](../../services/aggregation/app/esquema.sql)) e o aplica ao subir, com `CREATE ... IF NOT EXISTS` e seed com `ON CONFLICT DO NOTHING`. A aplicação roda sob `pg_advisory_xact_lock`, com uma chave por serviço, para que duas réplicas subindo juntas não criem o mesmo objeto ao mesmo tempo.
 2. **Consulta e Grafana só leem.** Nenhum dos dois cria ou altera objetos no banco.
@@ -72,4 +72,4 @@ Por isso a pasta `infra/postgres/init/` não foi criada.
 - **Alertas:** [`services/alerts/app/esquema.sql`](../../services/alerts/app/esquema.sql), aplicado em [`services/alerts/app/repositorio.py`](../../services/alerts/app/repositorio.py) sob `pg_advisory_xact_lock`.
 - **Agregação:** [`services/aggregation/app/esquema.sql`](../../services/aggregation/app/esquema.sql) (`municipios` com o seed do contrato, `casos` e as duas Materialized Views), aplicado em `RepositorioAgregacao.aplicar_esquema` ([`repositorio.py`](../../services/aggregation/app/repositorio.py)) com uma chave de trava própria e novas tentativas enquanto o PostgreSQL não está pronto.
 - **Usuário do banco:** todos os serviços e o datasource PostgreSQL do Grafana usam `POSTGRES_USER` do `.env` ([`docker-compose.yml`](../../docker-compose.yml)).
-- **Pendente (Frente 4):** a Consulta passa a ler `mv_casos_bairro_semana` e `mv_casos_municipio_semana`. Hoje [`services/query/app/repositorio.py`](../../services/query/app/repositorio.py) (`casos_semanais` e `ranking`) e o painel Vigilância do Grafana ([`infra/grafana/provisioning/dashboards/json/vigilancia.json`](../../infra/grafana/provisioning/dashboards/json/vigilancia.json)) ainda agregam a tabela `casos` diretamente, com `count(*)` a cada leitura. O resultado é o mesmo, mas sem o ganho de desempenho das views e com a Consulta acoplada à tabela interna da Agregação.
+- **Leitura:** a Consulta ([`services/query/app/repositorio.py`](../../services/query/app/repositorio.py)) e o painel Vigilância ([`vigilancia.json`](../../infra/grafana/provisioning/dashboards/json/vigilancia.json)) leem `mv_casos_bairro_semana` e `mv_casos_municipio_semana`; nenhum serviço além da Agregação lê a tabela `casos`.
