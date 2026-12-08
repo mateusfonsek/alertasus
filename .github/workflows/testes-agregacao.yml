@@ -1,0 +1,118 @@
+# Executa sob demanda os testes da Frente 3 contra o ambiente completo do Compose:
+#   T2  — atraso fim a fim (p95 ≤ 10 s), medido durante a carga do T1 (k6 a 500/s);
+#   T11 — retry transitório (PostgreSQL parado 10 s; nada na DLQ, nada perdido).
+# As saídas brutas ficam no artefato "testes-agregacao" e são versionadas em
+# docs/testes/dados/. Roda sozinho em PRs que mexem na Agregação, na Consulta ou
+# nestes testes; sob demanda: gh workflow run testes-agregacao.yml
+name: Testes T2 e T11 (Agregação)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/aggregation/**"
+      - "services/query/**"
+      - "tests/resilience/**"
+      - ".github/workflows/testes-agregacao.yml"
+  workflow_dispatch:
+    inputs:
+      taxa_meta:
+        description: "Taxa do patamar do k6 (notificações/s) durante o T2"
+        default: "500"
+
+permissions:
+  contents: read
+
+jobs:
+  t2-t11:
+    name: T2 e T11
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Criar .env com segredos aleatórios
+        run: |
+          cp .env.example .env
+          for chave in JWT_SEGREDO_MESTRE RABBITMQ_PASS POSTGRES_PASSWORD; do
+            valor=$(python -c "import secrets; print(secrets.token_hex(32))")
+            echo "::add-mask::$valor"
+            sed -i "s|^${chave}=.*|${chave}=${valor}|" .env
+          done
+          # Logs por requisição custam CPU durante a carga (ver tests/README.md).
+          sed -i "s|^LOG_LEVEL=.*|LOG_LEVEL=WARNING|" .env
+
+      - name: Gerar kong.yml e tokens
+        run: python scripts/gerar_tokens.py
+
+      - name: Subir o ambiente
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
+
+      - name: Instalar dependências dos testes
+        run: pip install -r tests/integration/requirements.txt -r tests/resilience/requirements.txt
+
+      - name: Registrar a máquina
+        run: |
+          {
+            echo "Máquina: runner ubuntu-latest do GitHub Actions"
+            echo "Data: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "Commit: $GITHUB_SHA"
+            echo "CPU: $(nproc) vCPU — $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)"
+            echo "Memória: $(free -h | awk '/Mem:/ {print $2}')"
+            echo "Docker: $(docker version --format '{{.Server.Version}}')"
+            echo "k6, ambiente e scripts de teste na mesma máquina."
+          } | tee docs/testes/dados/t2-t11-maquina.txt
+
+      - name: T2 — atraso fim a fim durante o T1 (k6)
+        id: t2
+        continue-on-error: true
+        run: |
+          set -a; . ./.env; set +a
+          export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}"
+          python tests/resilience/t2_atraso_fim_a_fim.py --carga k6 \
+            --k6-env "TAXA_META=${{ inputs.taxa_meta || '500' }}"
+
+      - name: T11 — retry transitório com o PostgreSQL parado
+        id: t11
+        continue-on-error: true
+        run: |
+          set -a; . ./.env; set +a
+          export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}"
+          python tests/resilience/t11_retry_transitorio.py
+
+      - name: Publicar as saídas brutas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testes-agregacao
+          path: |
+            docs/testes/dados/t2*
+            docs/testes/dados/t11*
+          if-no-files-found: warn
+
+      - name: Logs dos contêineres
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml logs --no-color --tail 300 aggregation alerts ingestion > compose-logs.txt 2>&1 || true
+
+      - name: Publicar os logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-compose
+          path: compose-logs.txt
+
+      - name: Resultado
+        if: always()
+        run: |
+          echo "T2: ${{ steps.t2.outcome }} | T11: ${{ steps.t11.outcome }}"
+          test "${{ steps.t2.outcome }}" = success && test "${{ steps.t11.outcome }}" = success
+
+      - name: Derrubar o ambiente
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v
