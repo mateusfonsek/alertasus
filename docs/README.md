@@ -10,15 +10,18 @@
 | [`adr/`](adr/) | Decisões de arquitetura, um arquivo por decisão, com [índice](adr/README.md) |
 | [`stack.md`](stack.md) | Tecnologias e versões configuradas (incluindo o Gateway Kong 3.9.5), portas, dependências e itens pendentes |
 | [`contratos/`](contratos/) | [Contrato da notificação](contratos/evento-notificacao.md): API de envio, evento no RabbitMQ, obrigações dos consumidores e esquemas JSON |
+| [`trade-offs.md`](trade-offs.md) | Tabela consolidada das decisões: ganho, custo e quando mudaríamos |
 
 ## Componentes
 
 | Documento | Conteúdo |
 |---|---|
 | [`services/ingestion/`](../services/ingestion/README.md) | Serviço de Ingestão |
+| [`services/alerts/`](../services/alerts/README.md) | Serviço de Alertas: consumidor com retry e DLQ, contagem e limiares |
+| [`infra/rabbitmq/`](../infra/rabbitmq/README.md) | Topologia do RabbitMQ: filas, retry e DLQ |
 | [`simulator/`](../simulator/README.md) | Simulador de unidades de saúde |
 | [`tests/`](../tests/README.md) | Testes de integração e de carga |
-| [`testes/dados/`](testes/dados/) | Saídas brutas dos testes executados: T6 (isolamento por unidade) e T8 (autenticação pelo Gateway) |
+| [`testes/dados/`](testes/dados/) | Saídas brutas dos testes executados: T3 (zero perda), T5 e T9 (Alertas), T6 (isolamento por unidade) e T8 (autenticação pelo Gateway) |
 
 ## Entregas
 

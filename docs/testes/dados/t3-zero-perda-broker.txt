@@ -1,0 +1,20 @@
+# T3 — zero perda com o RabbitMQ reiniciado durante a carga (consumidor: Serviço de Alertas)
+# data: 2026-12-07T02:56Z | commit: acb653b + extensão do script (--parar) | máquina: Apple M5, Docker com 10 CPUs e 7936 MiB | macOS 26.4.1
+# comando: python tests/resilience/t3_zero_perda.py --consumidor alerts --parar rabbitmq --parado-por 30 (modo direto)
+
+T3 — zero perda | consumidor: alerts | fila: alertas.notificacoes | tabela: alertas_processadas
+carga: 100/s por 120s; rabbitmq parado de t=20s a t=50s
+
+  t=   0.0s  carga iniciada
+  t=  21.6s  rabbitmq parado
+  t=  51.9s  rabbitmq religado
+  t= 120.0s  carga encerrada: 12000 notificações enviadas
+  t= 120.1s  drenagem encerrada: 8492 notificações gravadas
+
+Resultado
+  respostas da Ingestão            202: 8492, 503: 3508
+  aceitas (202)                    8492
+  retidas na fila (máximo)         não medido (broker parado)
+  gravadas em alertas_processadas  8492
+  perdidas                         0
+  T3 PASSOU: contagem gravada = total aceito, com rabbitmq fora do ar durante a carga

@@ -21,3 +21,7 @@ services:
   ingestion:
     ports:
       - "127.0.0.1:8001:8000"     # Ingestão direta, sem autenticação
+
+  alerts:
+    ports:
+      - "127.0.0.1:8003:8000"     # /ready e /metrics do Serviço de Alertas

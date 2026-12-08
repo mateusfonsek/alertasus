@@ -38,4 +38,12 @@
 - o volume do PostgreSQL exige limpeza consciente com `docker compose down -v`;
 - Compose não fornece, sozinho, alta disponibilidade, autoscaling ou observabilidade de produção.
 
-**Relação com a implementação:** O ambiente é iniciado com `docker compose up --build -d` e contém sete containers: RabbitMQ, PostgreSQL, Redis, Ingestão, Agregação, Alertas e Consulta. Os healthchecks usam `rabbitmq-diagnostics`, `pg_isready` e `redis-cli ping`; o workflow do GitHub Actions valida o Compose e executa `ruff` e `pytest` para os quatro serviços.
+**Relação com a implementação:** O ambiente é iniciado com `docker compose up --build -d --wait`. Ele tem oito containers de longa duração (Gateway Kong, RabbitMQ, PostgreSQL, Redis, Ingestão, Agregação, Alertas e Consulta) e o `rabbitmq-topologia`, que aplica as filas e termina ([ADR 0007](0007-topologia-retry-dlq.md)). O simulador fica no perfil `demo`.
+
+- **Ordem de partida:** os healthchecks usam `rabbitmq-diagnostics`, `pg_isready`, `redis-cli ping`, `kong health` e o `/ready` da Ingestão e dos Alertas. Ingestão, Agregação e Alertas só sobem depois de a topologia ser aplicada (`service_completed_successfully`).
+- **Volumes:** `pg_data` e `rabbitmq_data` preservam o banco e as filas entre reinicializações.
+- **CI (GitHub Actions):**
+  - valida o Compose;
+  - executa `ruff` e `pytest` para os quatro serviços, o simulador e os scripts;
+  - roda os testes de integração com o ambiente no ar, em modo direto e pelo Gateway, e falha se T5, T8 ou T9 forem pulados;
+  - mantém um job informativo de segurança (pip-audit, Trivy e SBOM).

@@ -1,0 +1,31 @@
+# T5 e T9 (Serviço de Alertas) — testes de integração pelo Gateway, junto com T4 e T8
+# data: 2026-12-07T03:05Z | commit: 518180f | ambiente recriado do zero (docker compose down -v)
+# comando: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait rabbitmq redis postgres ingestion alerts kong; pytest -v -rs tests/integration (variáveis do modo Gateway em tests/README.md)
+
+============================= test session starts ==============================
+collecting ... collected 19 items
+
+tests/integration/test_alertas.py::test_t5_invalidas_terminam_na_dlq_dos_alertas PASSED [  5%]
+tests/integration/test_alertas.py::test_t5_municipio_inexistente_aceito_pela_ingestao_vai_para_a_dlq PASSED [ 10%]
+tests/integration/test_alertas.py::test_t5_invalidas_terminam_na_dlq_da_agregacao SKIPPED [ 15%]
+tests/integration/test_alertas.py::test_t9_alerta_unico_ao_atingir_o_limiar PASSED [ 21%]
+tests/integration/test_alertas.py::test_t9_abaixo_do_limiar_nao_dispara PASSED [ 26%]
+tests/integration/test_ingestao.py::test_t4_reenvio_nao_gera_novo_evento PASSED [ 31%]
+tests/integration/test_ingestao.py::test_evento_publicado_segue_o_contrato PASSED [ 36%]
+tests/integration/test_ingestao.py::test_corpo_fora_do_contrato_nao_e_publicado PASSED [ 42%]
+tests/integration/test_ingestao.py::test_requisicao_sem_identificacao_da_unidade_e_recusada PASSED [ 47%]
+tests/integration/test_ingestao.py::test_t4_caso_contado_uma_unica_vez_no_banco SKIPPED [ 52%]
+tests/integration/test_t8_autenticacao.py::test_t8_sem_authorization_e_recusado PASSED [ 57%]
+tests/integration/test_t8_autenticacao.py::test_t8_jwt_na_query_string_e_recusado PASSED [ 63%]
+tests/integration/test_t8_autenticacao.py::test_t8_bearer_malformado_e_recusado PASSED [ 68%]
+tests/integration/test_t8_autenticacao.py::test_t8_assinatura_com_outro_segredo_e_recusada PASSED [ 73%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_expirado_e_recusado PASSED [ 78%]
+tests/integration/test_t8_autenticacao.py::test_t8_consumer_inexistente_e_recusado PASSED [ 84%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_valido_de_unidade_e_aceito PASSED [ 89%]
+tests/integration/test_t8_autenticacao.py::test_t8_token_do_painel_nao_pode_notificar PASSED [ 94%]
+tests/integration/test_t8_autenticacao.py::test_t8_cabecalho_falso_de_consumer_e_sobrescrito PASSED [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/integration/test_alertas.py:209: Serviço de Agregação ainda não consome agregacao.notificacoes
+SKIPPED [1] tests/integration/test_ingestao.py:87: tabela casos ainda não existe (Serviço de Agregação pendente)
+======================== 17 passed, 2 skipped in 12.87s ========================
