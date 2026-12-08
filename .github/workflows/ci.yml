@@ -87,7 +87,7 @@ jobs:
         run: python scripts/gerar_tokens.py
 
       - name: Subir o ambiente
-        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait rabbitmq redis postgres ingestion alerts kong
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait rabbitmq redis postgres ingestion aggregation alerts kong
 
       - name: Instalar dependências dos testes
         run: pip install -r tests/integration/requirements.txt
@@ -101,14 +101,10 @@ jobs:
           saida="$RUNNER_TEMP/pytest-direto.txt"
           set -o pipefail
           pytest -v -rs tests/integration 2>&1 | tee "$saida"
-          # Evita "verde por engano": nenhum teste de ingestão pode ter sido pulado,
-          # exceto o do banco (depende da tabela `casos`, da Frente 3).
-          if grep -E "test_ingestao\.py::.* SKIPPED" "$saida" | grep -v "test_t4_caso_contado_uma_unica_vez_no_banco"; then
-            echo "::error::testes de ingestão foram pulados"; exit 1
-          fi
-          # T5 e T9 (Alertas) não podem ser pulados; só o da DLQ da Agregação (Frente 3).
-          if grep -E "test_alertas\.py::.* SKIPPED" "$saida" | grep -v "test_t5_invalidas_terminam_na_dlq_da_agregacao"; then
-            echo "::error::testes do Serviço de Alertas foram pulados"; exit 1
+          # Evita "verde por engano": com a Agregação no ar, nenhum teste de
+          # ingestão (T4 no banco incluído) nem de T5/T9 pode ter sido pulado.
+          if grep -E "test_(ingestao|alertas)\.py::.* SKIPPED" "$saida"; then
+            echo "::error::testes de integração foram pulados"; exit 1
           fi
 
       - name: Testes de integração (modo Gateway)
@@ -127,14 +123,10 @@ jobs:
           saida="$RUNNER_TEMP/pytest-gateway.txt"
           set -o pipefail
           pytest -v -rs tests/integration 2>&1 | tee "$saida"
-          # Evita "verde por engano": nenhum teste de ingestão pode ter sido pulado,
-          # exceto o do banco (depende da tabela `casos`, da Frente 3).
-          if grep -E "test_ingestao\.py::.* SKIPPED" "$saida" | grep -v "test_t4_caso_contado_uma_unica_vez_no_banco"; then
-            echo "::error::testes de ingestão foram pulados"; exit 1
-          fi
-          # T5 e T9 (Alertas) não podem ser pulados; só o da DLQ da Agregação (Frente 3).
-          if grep -E "test_alertas\.py::.* SKIPPED" "$saida" | grep -v "test_t5_invalidas_terminam_na_dlq_da_agregacao"; then
-            echo "::error::testes do Serviço de Alertas foram pulados"; exit 1
+          # Evita "verde por engano": com a Agregação no ar, nenhum teste de
+          # ingestão (T4 no banco incluído) nem de T5/T9 pode ter sido pulado.
+          if grep -E "test_(ingestao|alertas)\.py::.* SKIPPED" "$saida"; then
+            echo "::error::testes de integração foram pulados"; exit 1
           fi
           # Evita "verde por engano": o T8 não pode ter sido pulado nem estar ausente.
           if grep -E "SKIPPED.*test_t8|test_t8.*SKIPPED" "$saida"; then
