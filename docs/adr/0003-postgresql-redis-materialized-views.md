@@ -1,6 +1,6 @@
 ### ADR 0003 — PostgreSQL e Redis com Materialized Views
 
-**Status:** Aceito — tabelas do Serviço de Alertas implementadas; Materialized Views (Frente 3) e cache-aside (Frente 4) em implementação.
+**Status:** Aceito — tabelas do Serviço de Alertas e Materialized Views do Serviço de Agregação implementadas; leitura das views e cache-aside pela Consulta (Frente 4) em implementação.
 
 **Contexto e problema:** O painel precisa consultar casos por município, bairro e semana epidemiológica, além de alertas disparados. Fazer agregações diretamente sobre todos os eventos a cada requisição aumentaria o custo da leitura e poderia comprometer a meta de p95 inferior a 100 ms. Também é necessário manter uma fonte persistente e consistente para os dados, sem transformar o cache na única fonte de verdade.
 
@@ -41,4 +41,5 @@
 - **Redis:** já é usado pela Ingestão no registro de idempotência ([ADR 0006](0006-idempotencia-notificacoes.md)).
 - **Tabelas do Serviço de Alertas:** `alertas_processadas`, `alertas_contagem` e `alertas`, definidas em [`services/alerts/app/esquema.sql`](../../services/alerts/app/esquema.sql). Elas são criadas pelo próprio serviço na partida, de forma idempotente, e só ele escreve nelas. A Consulta apenas lê `alertas`.
 - **Independência dos alertas:** o Serviço de Alertas mantém a própria contagem por região e semana, em vez de ler as views da Agregação. Assim, os alertas continuam funcionando com a Agregação fora do ar.
-- **Pendente:** as Materialized Views e a tabela `casos` (Frente 3) e o cache-aside da Consulta (Frente 4).
+- **Tabelas e views do Serviço de Agregação:** `municipios`, `casos`, `mv_casos_bairro_semana` e `mv_casos_municipio_semana`, definidas em [`services/aggregation/app/esquema.sql`](../../services/aggregation/app/esquema.sql) e criadas pelo próprio serviço na partida, como nos Alertas ([ADR 0009](0009-banco-compartilhado-dono-unico.md)). Cada view tem índice único, e a Agregação as atualiza com `REFRESH MATERIALIZED VIEW CONCURRENTLY` a cada 3 s ([ADR 0008](0008-refresh-materialized-views.md)).
+- **Pendente (Frente 4):** a Consulta ainda agrega a tabela `casos` diretamente em [`services/query/app/repositorio.py`](../../services/query/app/repositorio.py); falta passar a ler as views e concluir o cache-aside.

@@ -4,7 +4,7 @@ Sistema distribuído, orientado a eventos, para receber notificações de agravo
 
 > **Disciplina:** Engenharia de Sistemas Distribuídos (2026.2), UFPB
 > **Entrega atual:** Projeto 03 (11/12/2026), código funcional com testes e documentação final, em andamento.
-> **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão, o Serviço de Alertas e a infraestrutura (RabbitMQ com filas, retry e DLQ; PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T4, T5, T8 e T9), de resiliência (T3) e de carga (T1 e T6). Os serviços de Agregação e Consulta ainda são esqueletos com health check.
+> **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão, o Serviço de Alertas e a infraestrutura (RabbitMQ com filas, retry e DLQ; PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T4, T5, T8 e T9), de resiliência (T3) e de carga (T1 e T6). O Serviço de Agregação grava os casos de forma idempotente e mantém as Materialized Views por bairro e município (refresh concorrente a cada 3 s), e o Serviço de Consulta expõe as leituras com cache-aside no Redis.
 > **Stack:** veja [docs/stack.md](docs/stack.md) para tecnologias configuradas, instruções locais e itens ainda planejados.
 > **Documentação:** o índice está em [docs/README.md](docs/README.md). A entrega anterior ([entrega-2.2.md](docs/entrega-2/entrega-2.2.md)) é um registro histórico do Projeto 02.
 
@@ -112,6 +112,7 @@ Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.
 
 | Documento | Conteúdo |
 |---|---|
+| [`docs/entrega-3/entrega-3.md`](docs/entrega-3/entrega-3.md) | Documento consolidado do Projeto 03: arquitetura implementada, os cinco padrões e como são demonstrados, ADRs, testes T1–T11, observabilidade, segurança, divisão do trabalho e limitações |
 | [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md) | Documento consolidado do Projeto 02: C4, ADRs, stack, padrões, setup, divisão de responsabilidades e uso de IA |
 | [`docs/c4/`](docs/c4/) | Diagramas C4 níveis 1 (contexto) e 2 (containers) |
 | [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e itens pendentes |
@@ -400,10 +401,40 @@ Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatr
 
 ### Frente 3 — João Victor: dados, Agregação e Materialized Views
 
-- **Ferramentas:** _A preencher pelo(a) integrante._
-- **Onde atuou:** _A preencher pelo(a) integrante._
-- **Como foi orientada:** _A preencher pelo(a) integrante._
-- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+- **Ferramentas:** Claude Code (Anthropic), com o modelo Claude Opus 5.5, no aplicativo desktop, usado pelo João Victor. A sessão principal dividiu o trabalho com quatro subagentes em paralelo (testes unitários, ADRs, scripts do T2 e do T11, e o rascunho do `entrega-3.md`) e revisou o que cada um entregou.
+- **Onde atuou:**
+  - **pesquisa:** leitura do plano da equipe, do contrato da notificação e do código já existente (Ingestão, Alertas, Consulta, Grafana e CI), para manter os nomes de colunas e métricas que as outras frentes já usavam;
+  - **geração de código:**
+    - o esquema `services/aggregation/app/esquema.sql`: `municipios` (com o seed do contrato), `casos` e as duas Materialized Views com índice único;
+    - o Serviço de Agregação (`services/aggregation`): processador, repositório, tarefa de refresh, métricas e configuração; o consumidor com retry e DLQ é uma cópia do consumidor dos Alertas;
+    - o healthcheck da Agregação no Compose, a porta de depuração `8002` no `docker-compose.dev.yml` e a inclusão da Agregação no job de integração do CI;
+  - **testes:**
+    - os testes unitários da Agregação (47), escritos por um subagente a partir dos testes dos Alertas;
+    - os scripts do T2 e do T11 e o teste de integração da Agregação;
+  - **execução e diagnóstico:** validação do esquema e do repositório contra um PostgreSQL real (local, fora do Docker): idempotência, DLQ por município inexistente (inclusive pela chave estrangeira), refresh com inserções concorrentes, trava entre réplicas e queda e retorno do banco;
+  - **redação:** os ADRs 0008 e 0009, o status dos ADRs 0003 e 0006, o README do serviço, o `entrega-3.md` e esta seção.
+- **Como foi orientada:**
+  - **contexto:** o João Victor deu ao agente o plano da equipe para o Projeto 03 e o endereço do repositório, pediu que o clonasse, entendesse o projeto inteiro e finalizasse as tarefas da Frente 3;
+  - **instruções:** dividir o trabalho em agentes como achasse melhor, trabalhar numa branch própria a partir da `main` atualizada (que já trazia a Consulta da Frente 4) e commitar com a conta do próprio integrante;
+  - **autonomia:** as decisões D3 e D5 foram tomadas pelo agente seguindo a proposta do plano, e registradas nos ADRs 0008 e 0009 junto com o que divergiu dele.
+- **Avaliação honesta:**
+  - **O que funcionou:**
+    - o consumidor dos Alertas foi reaproveitado sem mudanças de comportamento, só trocando as filas e a função de processamento;
+    - na validação local, 306 notificações (com reenvios, inválidas e 300 gravadas durante refreshes simultâneos) terminaram com `COUNT(*)` em `casos` igual à soma das views e nenhum caso sem `visivel_em`;
+    - com o PostgreSQL parado, a gravação falhou como transitória (iria para a fila de retry) e o refresh se recuperou sozinho quando o banco voltou.
+  - **O que precisou ser corrigido:**
+    - **local do esquema:** o plano previa scripts em `infra/postgres/init/`. Como esses scripts só rodam com o volume vazio e os Alertas já aplicavam o próprio esquema na partida, a Agregação seguiu o mesmo padrão. O desvio está no ADR 0009;
+    - **nomes já usados por outras frentes:** a Consulta e o painel Vigilância já liam `casos.semana_epidemiologica`, e o painel Técnico esperava `atraso_fim_a_fim_segundos` sem prefixo. O esquema e a métrica foram ajustados a esses nomes, em vez dos do rascunho;
+    - **medição do atraso:** a primeira ideia marcava como visíveis os casos gravados antes do início do refresh, o que erraria para casos confirmados no meio dele. A versão final lê os pendentes antes do refresh (só os já confirmados) e marca exatamente esses depois;
+    - **revisão dos subagentes:** o subagente de testes apontou que, com a conexão perdida, a liberação da trava mascarava o erro original no log; foi corrigido. O subagente dos ADRs deu outro nome ao arquivo do ADR 0009, e os links foram ajustados.
+  - **O que foi descartado:**
+    - refresh a cada evento ou por trigger, e refresh sem `CONCURRENTLY` (ADR 0008);
+    - uma tabela de agregados incrementada pelo consumidor, porque concentraria escrita numa linha quente e não demonstraria o padrão Materialized View;
+    - um PostgreSQL por serviço (ADR 0009).
+  - **Limitações reconhecidas:**
+    - a máquina do integrante não tinha Docker durante esta sessão: o serviço foi validado contra um PostgreSQL local, sem o RabbitMQ real; a integração completa fica a cargo do CI e da execução do T2 e do T11 no ambiente do Compose;
+    - a Consulta e o painel Vigilância ainda leem a tabela `casos` diretamente, e não as views (pendência combinada com a Frente 4);
+    - a lista de municípios é carregada na partida: um município novo na tabela só vale depois de reiniciar o serviço.
 
 ### Frente 4 — Gleice: Consulta, cache e observabilidade
 

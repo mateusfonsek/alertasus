@@ -29,6 +29,6 @@
 |---|---|
 | Projeto 01 — Definição do grupo e tema | [`entrega-1/proposta.md`](entrega-1/proposta.md) |
 | Projeto 02 — Documentação inicial | [`entrega-2/entrega-2.2.md`](entrega-2/entrega-2.2.md) ([PDF](entrega-2/entrega-2.2.pdf)) |
-| Projeto 03 — Documentação final | A fazer |
+| Projeto 03 — Documentação final | [`entrega-3/entrega-3.md`](entrega-3/entrega-3.md) |
 
 Os documentos de entrega são registros do que foi entregue em cada data e não são atualizados depois. O estado atual da arquitetura está nos documentos da seção **Arquitetura**.

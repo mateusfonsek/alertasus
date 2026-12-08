@@ -59,6 +59,28 @@ Use os mesmos arquivos `-f` com que o ambiente subiu. Um `docker compose run` se
 
 Saída de referência: [`t9-surto-simulador.txt`](../docs/testes/dados/t9-surto-simulador.txt).
 
+### Serviço de Agregação: casos, Materialized Views e T5
+
+[`integration/test_agregacao.py`](integration/test_agregacao.py) exige o Serviço de Agregação pronto (o `docker-compose.dev.yml` publica `/ready` e `/metrics` dele em `localhost:8002`), a Ingestão, o RabbitMQ e o `DATABASE_URL` com a senha do `.env`, como no bloco do início desta seção. Sem a Agregação pronta, ou sem as tabelas e views, os testes são pulados com o motivo.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
+set -a; . ./.env; set +a
+export RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@localhost:5672/"
+export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}"
+pytest -v -rs tests/integration/test_agregacao.py
+```
+
+| Teste | Critério | O que verifica |
+|---|---|---|
+| `test_notificacao_aparece_em_casos_e_na_view_do_bairro` | Fluxo CQRS | 3 notificações e 1 reenvio num bairro único (`AGR-xxxxxxxx`): 3 linhas em `casos`, `total = 3` em `mv_casos_bairro_semana` em até 10 s depois da última `202`, `visivel_em` preenchido e linha em `mv_casos_municipio_semana` |
+| `test_t5_invalidas_terminam_na_dlq_da_agregacao_com_o_motivo` | T5 | JSON malformado, `tipo` errado, `versao` 2, campos ausentes e município `9999999` publicados na exchange: 100% em `agregacao.dlq`, com o `x-motivo` e o `x-fila-origem` certos, e nada gravado em `casos` |
+| `test_t5_municipio_inexistente_aceito_pela_ingestao_vai_para_a_dlq_da_agregacao` | T5 | Ponta a ponta: `9999999` recebe `202` na Ingestão e termina em `agregacao.dlq` com `x-motivo = municipio_inexistente` |
+
+O `test_t5_invalidas_terminam_na_dlq_da_agregacao` (em `test_alertas.py`) passa a rodar quando a Agregação consome a fila. Ele confere só a chegada das mensagens à DLQ e depende dos Alertas. Os testes acima conferem também o motivo e só dependem da Agregação. Os dois arquivos reaproveitam o mesmo `Broker` e as mesmas mensagens inválidas.
+
+Variáveis: `AGREGACAO_PRONTIDAO_URL` (padrão `http://localhost:8002/ready`) e `AGREGACAO_ESPERA_MV_S` (padrão `10`: prazo para o caso aparecer na view, que é a meta do T2).
+
 ### Modo Gateway e T8 (autenticação)
 
 Os testes de `test_t8_autenticacao.py` só rodam com `GATEWAY_URL` definido; sem ele são pulados. Eles exigem o Kong no ar e os tokens gerados. A porta 8001 (Ingestão direta) vem do compose de desenvolvimento e é usada só para checar a prontidão, pois o Kong não expõe `/ready`.
@@ -128,6 +150,102 @@ Variáveis: `INGESTAO_URL` (padrão `http://localhost:8001`), `DATABASE_URL`, `R
 - `perdidas` precisa ser 0.
 
 Saídas de referência: [`t3-zero-perda-alertas.txt`](../docs/testes/dados/t3-zero-perda-alertas.txt) e [`t3-zero-perda-broker.txt`](../docs/testes/dados/t3-zero-perda-broker.txt).
+
+### Pré-requisitos do T2 e do T11
+
+Os scripts são Python puro (3.12 ou mais novo) e rodam no Linux, no macOS e no Windows (PowerShell ou Git Bash). Precisam de:
+
+- Docker com o Compose v2 (`docker compose`) **na mesma máquina** do ambiente. O T11 para e religa o `postgres`, e o T2 nos modos `k6` e `simulador` sobe contêineres de carga. Rode-os a partir de qualquer pasta: os comandos `docker compose` usam a raiz do repositório;
+- o ambiente no ar **com o `docker-compose.dev.yml`**, que publica as portas 8001 (Ingestão), 8002 (Agregação), 8003 (Alertas), 5432 (PostgreSQL) e 5672 (AMQP). A API de gerenciamento do RabbitMQ (15672) vem do compose principal;
+- `pip install -r tests/resilience/requirements.txt` (httpx e psycopg);
+- as variáveis do `.env` exportadas e o `DATABASE_URL` montado:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
+pip install -r tests/resilience/requirements.txt
+set -a; . ./.env; set +a
+export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}"
+```
+
+No PowerShell, defina as mesmas variáveis com `$env:NOME = "valor"`.
+
+As métricas da Agregação são lidas em `AGREGACAO_URL` (padrão `http://localhost:8002`; o T2 também aceita `--agregacao-url`). Se essa porta não responder, os scripts leem `/metrics` de dentro do contêiner com `docker compose exec -T aggregation python -c ...`, o que funciona mesmo sem o `docker-compose.dev.yml`.
+
+A saída de cada execução é impressa e gravada em `docs/testes/dados/` (troque o destino com `--saida`). O cabeçalho registra data, commit, sistema e comando; acrescente à mão a CPU e a memória reservadas ao Docker.
+
+### T2 — Atraso fim a fim
+
+Meta: p95 ≤ 10 s entre o `enviado_em` da notificação e o fim do refresh em que o caso passou a aparecer nas Materialized Views. O script [`resilience/t2_atraso_fim_a_fim.py`](resilience/t2_atraso_fim_a_fim.py) lê o histograma `atraso_fim_a_fim_segundos` da Agregação antes e depois de uma carga. Depois da carga, espera a fila drenar e todos os casos da janela ficarem visíveis (`visivel_em` preenchido). Sobre a diferença dos buckets, calcula p50, p95 e p99 por interpolação linear (como o `histogram_quantile` do Prometheus) e o intervalo do máximo. Como segunda medição, calcula no PostgreSQL `percentile_cont` de `visivel_em − enviado_em` dos casos processados na janela.
+
+```bash
+# T2 oficial: durante o T1 (k6 em contêiner na rede do Compose)
+python tests/resilience/t2_atraso_fim_a_fim.py --carga k6
+
+# Carga gerada pelo próprio script, pela Ingestão (padrão: 100/s por 60 s)
+python tests/resilience/t2_atraso_fim_a_fim.py --carga python --taxa 200 --duracao 120
+
+# Simulador pelo Gateway (exige python scripts/gerar_tokens.py e o Kong no ar)
+python tests/resilience/t2_atraso_fim_a_fim.py --carga simulador --taxa 50 --duracao 120
+
+# Carga rodada à parte: o script tira o snapshot, espera ENTER (ou N segundos) e tira o outro
+python tests/resilience/t2_atraso_fim_a_fim.py --carga aguardar
+python tests/resilience/t2_atraso_fim_a_fim.py --carga aguardar --aguardar 280
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `--carga` | `python` | `python`, `k6`, `simulador` ou `aguardar` |
+| `--taxa` / `--duracao` | `100` / `60` | Notificações/s e segundos (modos `python` e `simulador`) |
+| `--k6-env CHAVE=VALOR` | — | Variável extra para o `ingestao.js`, por exemplo `--k6-env TAXA_META=300` (repetível) |
+| `--k6-alvo` / `--rede` | `http://ingestion:8000` / `alertasus_alertasus-net` | `ALVO_URL` do k6 e rede Docker do Compose |
+| `--meta` | `10` | Meta do p95, em segundos |
+| `--drenagem` | `300` | Espera máxima, depois da carga, até a fila esvaziar e todos os casos ficarem visíveis |
+| `--saida` | `docs/testes/dados/t2-atraso-fim-a-fim.txt` | Arquivo de saída |
+
+No modo `k6`, o resumo do k6 vai para `docs/testes/dados/t2-carga-k6.json`. As recomendações do T1 também valem aqui, como `LOG_LEVEL=WARNING` e anotar a máquina. Sem `DATABASE_URL`, a medição SQL é pulada. Sem `RABBITMQ_USER` e `RABBITMQ_PASS`, a fila não é monitorada.
+
+**Como ler o resultado:**
+
+- `p95` do histograma: é a meta. Como 10 s é limite de bucket, a linha `fração ≤ 10 s` é exata: a meta foi atingida se ela for ≥ 95%. Os percentis interpolados são aproximados, com a resolução dos buckets (7,5, 10, 15 s…);
+- `p95` do SQL: mesma grandeza, calculada caso a caso. Deve ficar próximo do histograma. Uma contagem muito diferente indica que o serviço reiniciou (contadores zerados) ou que havia casos de antes da janela;
+- `fila máxima`: mensagens acumuladas em `agregacao.notificacoes` + `agregacao.retry`. Se a Agregação não acompanhar a vazão do T1, o atraso cresce com a fila. Registre esse gargalo na análise;
+- `drenagem incompleta` invalida a medição: aumente `--drenagem`.
+
+Saída de referência: `docs/testes/dados/t2-atraso-fim-a-fim.txt`.
+
+### T11 — Retry transitório
+
+Meta: com o PostgreSQL parado por 10 s, as mensagens passam pela fila de retry e são gravadas quando ele volta, sem ir para a DLQ. O script [`resilience/t11_retry_transitorio.py`](resilience/t11_retry_transitorio.py) envia N notificações pela Ingestão (modo direto, porta 8001) num bairro único (`T11-xxxxxxxx`). Durante o envio, roda `docker compose stop postgres`, espera e roda `docker compose start postgres`. Depois espera tudo ser gravado e compara.
+
+```bash
+python tests/resilience/t11_retry_transitorio.py
+python tests/resilience/t11_retry_transitorio.py --quantidade 500 --taxa 50 --parar-em 2 --parado-por 10
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `--quantidade` / `--taxa` | `300` / `50` | Notificações enviadas e ritmo (o envio dura 6 s) |
+| `--parar-em` / `--parado-por` | `2` / `10` | Quando parar o PostgreSQL (segundos após o início do envio) e por quanto tempo |
+| `--espera` | `150` | Espera máxima, depois de religar, até todas as aceitas estarem em `casos` e as filas vazias |
+| `--saida` | `docs/testes/dados/t11-retry-transitorio.txt` | Arquivo de saída |
+
+Variáveis: `INGESTAO_URL`, `DATABASE_URL`, `RABBITMQ_USER`, `RABBITMQ_PASS`, `RABBITMQ_API_URL`, `AGREGACAO_URL` (padrão `http://localhost:8002`), `ALERTAS_URL` (padrão `http://localhost:8003`) e `TOKENS_ARQUIVO` (opcional, Gateway).
+
+**Critério (todos precisam valer):**
+
+- `casos no bairro` = `aceitas (202)`, e todas as aceitas estão em `casos`;
+- `eventos retry (delta)` > 0: o contador `alertasus_eventos_processados_total{resultado="retry"}` da Agregação aumentou. Com 0, nenhuma mensagem foi consumida com o banco fora e o teste não provou nada: aumente `--quantidade` ou reduza `--parar-em`;
+- `agregacao.dlq` com a mesma contagem antes e depois (API de gerenciamento) e `eventos dlq (delta)` = 0.
+
+O bloco **Efeito no Serviço de Alertas** registra, fora do critério, o que aconteceu com os Alertas, que usam o mesmo PostgreSQL: aceitas em `alertas_processadas`, deltas de `ok`/`retry`/`dlq` (de `localhost:8003/metrics`) e a contagem de `alertas.dlq`.
+
+Cuidados:
+
+- não rode outros testes ao mesmo tempo: o T5 também publica em `agregacao.dlq` e a comparação de contagem acusaria falha;
+- os dois consumidores toleram cerca de 40 s de banco fora (5 tentativas; cada uma custa até 5 s de espera do pool mais o TTL de 5 s do retry). Com `--parado-por` bem acima disso, as mensagens vão para a DLQ com `x-motivo = tentativas_esgotadas`, que é o comportamento esperado, mas o T11 falha;
+- se a Agregação reiniciar durante o teste, os contadores zeram e o script avisa que os deltas não valem.
+
+Saída de referência: `docs/testes/dados/t11-retry-transitorio.txt`.
 
 ## Carga (k6)
 
