@@ -1,0 +1,34 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: ingestion
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["ingestion:8000"]
+
+  - job_name: aggregation
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["aggregation:8000"]
+
+  - job_name: alerts
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["alerts:8000"]
+
+  - job_name: query
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["query:8000"]
+
+  - job_name: rabbitmq
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  - job_name: kong
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["kong:8100"]

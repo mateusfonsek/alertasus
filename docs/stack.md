@@ -72,10 +72,10 @@ As tecnologias e padrões abaixo fazem parte da proposta, mas não devem ser con
 |---|---|---|
 | RabbitMQ com fanout, filas de consumidores, retry e DLQ | Implementado | Topologia em `infra/rabbitmq/definitions.json` e consumidor com retry e DLQ no Serviço de Alertas ([ADR 0007](adr/0007-topologia-retry-dlq.md)). A Agregação (Frente 3) reaproveita o mesmo desenho. |
 | PostgreSQL com dados de domínio e Materialized Views | Parcial | Tabelas do Serviço de Alertas (`alertas_processadas`, `alertas_contagem`, `alertas`) criadas pelo próprio serviço. `municipios`, `casos` e as views são da Frente 3. |
-| Redis como cache-aside do serviço de consulta | Planejado | Redis está no Compose; integração e política de expiração ainda não foram implementadas. |
-| API Gateway | Implementado | Kong 3.9.5 em modo DB-less ([ADR 0005](adr/0005-api-gateway-kong.md)). Pendente: a rota de consulta aponta para o serviço `query`, ainda esqueleto, e a política `local` do rate limiting precisaria virar `redis` se o Kong fosse replicado. |
-| Painel | Planejado | Grafana é a tecnologia prevista; não há container configurado. |
-| Coleta de métricas | Planejado | Prometheus é a tecnologia prevista e ainda não há container. Já expõem métricas: Ingestão e Alertas (`/metrics`), Kong (`kong:8100/metrics`) e RabbitMQ (`rabbitmq:15692/metrics`). |
+| Redis como cache-aside do serviço de consulta | Implementado parcialmente | O Serviço de Consulta usa TTL de 5 s, chave por parâmetros e fallback sem Redis. |
+| API Gateway | Implementado | Kong 3.9.5 em modo DB-less ([ADR 0005](adr/0005-api-gateway-kong.md)). Pendente: a rota do painel/Consulta para o serviço `query` no Kong. |
+| Painel | Implementado parcialmente | Grafana provisionado com dashboards Vigilância/Técnico; os dados de vigilância usam PostgreSQL como fallback até o D4 pelo Gateway ficar disponível ([ADR 0010](adr/0010-fonte-dados-grafana.md)). |
+| Coleta de métricas | Implementado parcialmente | Prometheus configurado para Ingestão, Agregação, Alertas, Consulta, RabbitMQ e Kong. Métricas da Agregação dependem da Frente 3; Consulta expõe cache e latência HTTP. |
 | Carga e simulação | Parcial | Simulador implementado em `simulator/`; scripts k6 do T1 e do T6 em `tests/load/`; T3 (resiliência) em `tests/resilience/`. Os demais testes de carga pertencem às outras frentes. |
 | Idempotência de notificações | Camadas 1 e 2 implementadas nos Alertas | Duas camadas ([ADR 0006](adr/0006-idempotencia-notificacoes.md)): Redis na Ingestão e chave primária em `notificacao_id` nos consumidores (implementada nos Alertas; na Agregação, pendente). |
 | Persistência por serviço | Decisão arquitetural pendente | O Compose atual prevê um PostgreSQL compartilhado; registrar o trade-off frente a database-per-service em ADR. |

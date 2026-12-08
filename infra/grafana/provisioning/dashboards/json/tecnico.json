@@ -1,0 +1,73 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "title": "Vazão de ingestão",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [{"expr": "sum(rate(alertasus_notificacoes_recebidas_total[1m]))", "refId": "A"}]
+    },
+    {
+      "title": "Latência p95 HTTP",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[5m])))", "legendFormat": "{{route}}", "refId": "A"}]
+    },
+    {
+      "title": "Filas RabbitMQ",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [{"expr": "rabbitmq_queue_messages", "legendFormat": "{{queue}}", "refId": "A"}]
+    },
+    {
+      "title": "Cache da Consulta",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [{"expr": "sum by (resultado) (rate(alertasus_consulta_cache_total[5m]))", "legendFormat": "{{resultado}}", "refId": "A"}]
+    },
+    {
+      "title": "Respostas 429 no Kong",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [{"expr": "sum(rate(kong_http_requests_total{code=\"429\"}[5m]))", "refId": "A"}]
+    },
+    {
+      "title": "Mensagens nas DLQs",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [{"expr": "rabbitmq_queue_messages{queue=~\".*\\\\.dlq\"}", "legendFormat": "{{queue}}", "refId": "A"}]
+    },
+    {
+      "title": "Eventos enviados às DLQs",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [
+        {"expr": "sum by (motivo) (rate(alertasus_eventos_dlq_total[5m]))", "legendFormat": "alertas: {{motivo}}", "refId": "A"}
+      ]
+    },
+    {
+      "title": "Atraso fim a fim",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "Prometheus"},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(atraso_fim_a_fim_segundos_bucket[5m])))", "refId": "A"}
+      ],
+      "description": "Painel preparado para a métrica da Agregação; fica sem dados até a Frente 3 exportá-la."
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["alertasus", "tecnico"],
+  "title": "Técnico",
+  "uid": "alertasus-tecnico",
+  "version": 1
+}

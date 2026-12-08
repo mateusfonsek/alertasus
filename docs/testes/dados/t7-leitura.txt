@@ -1,0 +1,15 @@
+T7 — leitura sob carga (execução real em Docker Compose)
+Data: 2026-12-08
+Ferramenta: grafana/k6:0.54.0
+Alvo: http://query:8000/api/v1/casos/semanal
+Duracao: 10 s
+Taxa: 20 req/s
+Resultado:
+- 201/201 respostas: 503
+- checks: 0.00%
+- http_req_failed: 100.00%
+- http_req_duration p95: 6.37 ms
+Bloqueio:
+- a tabela casos criada pela Frente 3 não está presente no banco desta execução;
+- por isso o endpoint não alcançou dados nem uma avaliação válida da meta p95
+  em carga representativa.

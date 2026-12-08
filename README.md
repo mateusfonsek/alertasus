@@ -36,7 +36,7 @@ Arquitetura de microsserviços orientada a eventos, com escrita e leitura separa
 | **Serviço de Ingestão** | Valida a notificação, garante idempotência pelo ID da notificação e publica o evento no broker |
 | **Serviço de Agregação** | Consome os eventos e atualiza as Materialized Views por município, bairro e semana epidemiológica |
 | **Serviço de Alertas** | Assina o mesmo tópico (fan-out) e dispara alerta quando uma região passa de um limiar configurável |
-| **Serviço de Consulta + Painel** | Lê apenas as views agregadas, com cache |
+| **Serviço de Consulta + Painel** | Consulta casos e alertas, usa Redis com TTL de 5 s e alimenta o painel |
 | **Simulador de unidades de saúde** | Gera notificações sintéticas para demo e testes de carga |
 
 ### Visão geral da arquitetura (resumo)
@@ -407,10 +407,19 @@ Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatr
 
 ### Frente 4 — Gleice: Consulta, cache e observabilidade
 
-- **Ferramentas:** _A preencher pelo(a) integrante._
-- **Onde atuou:** _A preencher pelo(a) integrante._
-- **Como foi orientada:** _A preencher pelo(a) integrante._
-- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+- **Ferramentas:** Copilot SDK em VS Code, usando o agente de programação disponibilizado pelo ambiente.
+- **Onde atuou:** implementação do Serviço de Consulta, cache Redis, endpoints, métricas
+  HTTP e de cache, logs JSON, Prometheus, dashboards Grafana, testes unitários e de
+  carga, ADRs 0010/0011 e consolidação dos resultados.
+- **Como foi orientada:** pelas atribuições da Frente 4 no documento
+  `status-projeto-03-sd.md`, pelo contrato da notificação, pelos padrões dos serviços
+  existentes e pela exigência de validar contra o repositório antes de concluir.
+- **Avaliação honesta:** a implementação cobre consulta e observabilidade independentes
+  das dependências da Frente 3. Os testes unitários passaram e o T10 passou em carga real.
+  O T7 ficou bloqueado pela ausência da tabela `casos` e das views da Agregação. O
+  Grafana foi provisionado com fallback PostgreSQL até o fluxo HTTP pelo Kong ficar
+  ativo para os painéis de vigilância; a implementação não afirma que dependências
+  externas ausentes estão prontas.
 
 ### Frente 5 — Icaro: Gateway, segurança e CI
 

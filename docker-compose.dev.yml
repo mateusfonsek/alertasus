@@ -25,3 +25,7 @@ services:
   alerts:
     ports:
       - "127.0.0.1:8003:8000"     # /ready e /metrics do Serviço de Alertas
+
+  query:
+    ports:
+      - "127.0.0.1:8004:8000"     # Consulta direta para depuração

@@ -1,0 +1,14 @@
+T10 — cache-aside (execução real em Docker Compose)
+Data: 2026-12-08
+Ferramenta: grafana/k6:0.54.0
+Alvo: http://query:8000/api/v1/alertas
+Duracao: 10 s
+Resultado:
+- T10 primeira resposta 200: 100%
+- T10 segunda resposta 200: 100%
+- T10 segunda resposta HIT: 100%
+- checks: 100.00% (10254/10254)
+- http_req_failed: 0.00%
+- http_req_duration p95: 2.05 ms
+- http_reqs: 6836 total
+- iteracoes: 3418

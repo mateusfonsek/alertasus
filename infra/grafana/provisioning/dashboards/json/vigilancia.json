@@ -1,0 +1,45 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "title": "Casos por semana",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 16, "x": 0, "y": 0},
+      "datasource": {"type": "postgres", "uid": "PostgreSQL"},
+      "targets": [{
+        "refId": "A",
+        "rawSql": "SELECT replace(semana_epidemiologica, '-', '')::text AS time, count(*)::int AS cases FROM casos GROUP BY semana_epidemiologica ORDER BY semana_epidemiologica",
+        "format": "time_series"
+      }]
+    },
+    {
+      "title": "Ranking de bairros",
+      "type": "barchart",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
+      "datasource": {"type": "postgres", "uid": "PostgreSQL"},
+      "targets": [{
+        "refId": "A",
+        "rawSql": "SELECT bairro AS metric, count(*)::int AS value FROM casos GROUP BY bairro ORDER BY value DESC LIMIT 10",
+        "format": "table"
+      }]
+    },
+    {
+      "title": "Alertas disparados",
+      "type": "table",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
+      "datasource": {"type": "postgres", "uid": "PostgreSQL"},
+      "targets": [{
+        "refId": "A",
+        "rawSql": "SELECT disparado_em AS \"Data\", agravo, municipio_ibge, bairro, semana, total_no_disparo, limiar FROM alertas ORDER BY disparado_em DESC LIMIT 100",
+        "format": "table"
+      }]
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["alertasus", "vigilancia"],
+  "title": "Vigilância",
+  "uid": "alertasus-vigilancia",
+  "version": 1
+}
