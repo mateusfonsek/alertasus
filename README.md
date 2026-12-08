@@ -408,6 +408,7 @@ Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatr
     - o esquema `services/aggregation/app/esquema.sql`: `municipios` (com o seed do contrato), `casos` e as duas Materialized Views com índice único;
     - o Serviço de Agregação (`services/aggregation`): processador, repositório, tarefa de refresh, métricas e configuração; o consumidor com retry e DLQ é uma cópia do consumidor dos Alertas;
     - o healthcheck da Agregação no Compose, a porta de depuração `8002` no `docker-compose.dev.yml` e a inclusão da Agregação no job de integração do CI;
+    - a troca das consultas da Consulta e do painel Vigilância para as views, e o workflow `testes-agregacao.yml`, que executa o T2 e o T11 no GitHub Actions (a máquina do integrante não tinha Docker);
   - **testes:**
     - os testes unitários da Agregação (47), escritos por um subagente a partir dos testes dos Alertas;
     - os scripts do T2 e do T11 e o teste de integração da Agregação;
@@ -422,6 +423,7 @@ Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatr
     - o consumidor dos Alertas foi reaproveitado sem mudanças de comportamento, só trocando as filas e a função de processamento;
     - na validação local, 306 notificações (com reenvios, inválidas e 300 gravadas durante refreshes simultâneos) terminaram com `COUNT(*)` em `casos` igual à soma das views e nenhum caso sem `visivel_em`;
     - com o PostgreSQL parado, a gravação falhou como transitória (iria para a fila de retry) e o refresh se recuperou sozinho quando o banco voltou.
+    - no ambiente completo (GitHub Actions), o T2 deu p95 de 5,74 s no atraso fim a fim durante a carga do T1 (meta ≤ 10 s) e o T11 gravou as 300 notificações com o PostgreSQL parado por 10 s, com 100 passagens pelo retry e nenhuma na DLQ; o T4 no banco e o T5 da Agregação passaram no CI.
   - **O que precisou ser corrigido:**
     - **local do esquema:** o plano previa scripts em `infra/postgres/init/`. Como esses scripts só rodam com o volume vazio e os Alertas já aplicavam o próprio esquema na partida, a Agregação seguiu o mesmo padrão. O desvio está no ADR 0009;
     - **nomes já usados por outras frentes:** a Consulta e o painel Vigilância já liam `casos.semana_epidemiologica`, e o painel Técnico esperava `atraso_fim_a_fim_segundos` sem prefixo. O esquema e a métrica foram ajustados a esses nomes, em vez dos do rascunho;
@@ -432,8 +434,8 @@ Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatr
     - uma tabela de agregados incrementada pelo consumidor, porque concentraria escrita numa linha quente e não demonstraria o padrão Materialized View;
     - um PostgreSQL por serviço (ADR 0009).
   - **Limitações reconhecidas:**
-    - a máquina do integrante não tinha Docker durante esta sessão: o serviço foi validado contra um PostgreSQL local, sem o RabbitMQ real; a integração completa fica a cargo do CI e da execução do T2 e do T11 no ambiente do Compose;
-    - a Consulta e o painel Vigilância ainda leem a tabela `casos` diretamente, e não as views (pendência combinada com a Frente 4);
+    - a máquina do integrante não tinha Docker durante esta sessão: o serviço foi validado contra um PostgreSQL local, sem o RabbitMQ real; a integração completa foi validada no CI, e o T2 e o T11 rodaram no GitHub Actions (workflow `testes-agregacao.yml`), numa máquina de 4 vCPU com k6 e ambiente juntos;
+    - a primeira versão deixou a Consulta e o painel Vigilância lendo a tabela `casos`; a troca para as views foi feita depois, no PR seguinte, com aviso à Frente 4;
     - a lista de municípios é carregada na partida: um município novo na tabela só vale depois de reiniciar o serviço.
 
 ### Frente 4 — Gleice: Consulta, cache e observabilidade

@@ -1,0 +1,32 @@
+# T11 — retry transitório (Serviço de Agregação)
+# data: 2026-12-08T19:20Z | commit: beb2058 (com alterações locais) | máquina: Linux-7.0.0-1020-azure-x86_64-with-glibc2.43 | x86_64 | 4 CPUs
+# comando: python tests/resilience/t11_retry_transitorio.py
+# (anote CPU/memória do Docker ao copiar para docs/testes/resultados.md)
+
+envio: 300 notificações a 50/s no bairro T11-a1601d53 (município 2507507); postgres parado em t=2s por 10s
+
+  t=   0.0s  envio iniciado
+  t=   2.6s  postgres parado
+  t=   6.2s  envio encerrado: 300 notificações enviadas
+  t=  13.1s  postgres religado (parado por ~10 s)
+  t=  23.3s  espera encerrada: 300 casos gravados no bairro T11-a1601d53
+
+Resultado (Agregação)
+  respostas da Ingestão                        202: 300
+  aceitas (202)                                300
+  casos no bairro T11-a1601d53                 300
+  aceitas presentes em casos                   300
+  eventos ok (delta)                           300
+  eventos retry (delta)                        100
+  eventos dlq (delta, métrica)                 0
+  mensagens em agregacao.retry (máximo)        0
+  mensagens em agregacao.dlq (antes → depois)  0 → 0
+
+Efeito no Serviço de Alertas (mesmo PostgreSQL; fora do critério)
+  aceitas presentes em alertas_processadas   300
+  mensagens em alertas.dlq (antes → depois)  0 → 0
+  eventos ok (delta)                         300
+  eventos retry (delta)                      40
+  eventos dlq (delta)                        0
+
+  T11 PASSOU: processadas após o PostgreSQL voltar, pelo retry e sem DLQ

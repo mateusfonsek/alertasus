@@ -1,0 +1,7 @@
+Máquina: runner ubuntu-latest do GitHub Actions
+Data: 2026-12-08T19:15:32Z
+Commit: beb20589f6fd54cc1de582fbdf33741078aacc59
+CPU: 4 vCPU — AMD EPYC 9V74 80-Core Processor
+Memória: 15Gi
+Docker: 29.4.2
+k6, ambiente e scripts de teste na mesma máquina.

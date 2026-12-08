@@ -1,0 +1,21 @@
+# T4 (banco) e T5 (Agregação) — integração no CI, modos direto e Gateway
+# execução: https://github.com/mateusfonsek/alertasus/actions/runs/48136044131 | commit: d47b622 | runner ubuntu-latest do GitHub Actions
+# comando: pytest -v -rs tests/integration (ver o job 'Integração' em .github/workflows/ci.yml)
+
+[modo direto] ============================= test session starts ==============================
+[modo direto] tests/integration/test_agregacao.py::test_notificacao_aparece_em_casos_e_na_view_do_bairro PASSED [  4%]
+[modo direto] tests/integration/test_agregacao.py::test_t5_invalidas_terminam_na_dlq_da_agregacao_com_o_motivo PASSED [  9%]
+[modo direto] tests/integration/test_agregacao.py::test_t5_municipio_inexistente_aceito_pela_ingestao_vai_para_a_dlq_da_agregacao PASSED [ 13%]
+[modo direto] tests/integration/test_alertas.py::test_t5_invalidas_terminam_na_dlq_da_agregacao PASSED [ 27%]
+[modo direto] tests/integration/test_ingestao.py::test_t4_reenvio_nao_gera_novo_evento PASSED [ 40%]
+[modo direto] tests/integration/test_ingestao.py::test_t4_caso_contado_uma_unica_vez_no_banco PASSED [ 59%]
+[modo direto] =========================== short test summary info ============================
+[modo direto] ======================== 13 passed, 9 skipped in 11.27s ========================
+[modo Gateway] ============================= test session starts ==============================
+[modo Gateway] tests/integration/test_agregacao.py::test_notificacao_aparece_em_casos_e_na_view_do_bairro PASSED [  4%]
+[modo Gateway] tests/integration/test_agregacao.py::test_t5_invalidas_terminam_na_dlq_da_agregacao_com_o_motivo PASSED [  9%]
+[modo Gateway] tests/integration/test_agregacao.py::test_t5_municipio_inexistente_aceito_pela_ingestao_vai_para_a_dlq_da_agregacao PASSED [ 13%]
+[modo Gateway] tests/integration/test_alertas.py::test_t5_invalidas_terminam_na_dlq_da_agregacao PASSED [ 27%]
+[modo Gateway] tests/integration/test_ingestao.py::test_t4_reenvio_nao_gera_novo_evento PASSED [ 40%]
+[modo Gateway] tests/integration/test_ingestao.py::test_t4_caso_contado_uma_unica_vez_no_banco PASSED [ 59%]
+[modo Gateway] ============================= 22 passed in 16.77s ==============================
