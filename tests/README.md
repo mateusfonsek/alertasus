@@ -255,9 +255,9 @@ Meta: ≥ 500 notificações/s com p95 da API < 200 ms. O script [`load/ingestao
 
 | Fase | Duração | Taxa | Avaliação |
 |---|---|---|---|
-| `aquecimento` | 60 s | 50 → 500/s | — |
-| `patamar` | 120 s | 500/s constante | **p95 < 200 ms e > 99% de `202`** |
-| `acima_da_meta` | 90 s | 500 → 700/s | Procura o limite; sem meta |
+| `aquecimento` | 60 s | 50 → 510/s | — |
+| `patamar` | 120 s | 510/s constante | **≥ 60.000 respostas `202`, p95 < 200 ms e > 99% de checks** |
+| `acima_da_meta` | 90 s | 510 → 700/s | Procura o limite; sem meta |
 
 Antes de rodar:
 
@@ -269,8 +269,11 @@ Forma recomendada: k6 em container, **na mesma rede do Compose**, acessando a In
 
 ```bash
 docker run --rm --network alertasus_alertasus-net \
-  -v "$PWD/tests/load:/scripts" -v "$PWD/docs/testes/dados:/dados" \
-  -e ALVO_URL=http://ingestion:8000 grafana/k6:0.54.0 \
+  -v "$PWD/tests/load:/scripts:ro" \
+  -v "$PWD/docs/testes/dados:/dados" \
+  -v "$PWD/gateway/tokens.json:/tokens.json:ro" \
+  -e ALVO_URL=http://kong:8000 \
+  -e TOKENS_ARQUIVO=/tokens.json grafana/k6:0.54.0 \
   run --summary-export /dados/t1-ingestao.json /scripts/ingestao.js
 ```
 
@@ -280,16 +283,18 @@ Com o k6 instalado na máquina (passa pela porta publicada):
 
 ```bash
 cd tests/load
-k6 run --summary-export ../../docs/testes/dados/t1-ingestao.json ingestao.js
+ALVO_URL=http://localhost:8000 \
+TOKENS_ARQUIVO=../../gateway/tokens.json \
+  k6 run --summary-export ../../docs/testes/dados/t1-ingestao.json ingestao.js
 ```
 
-Variáveis: `ALVO_URL`, `TAXA_META` (500), `TAXA_MAX` (700), `UNIDADES` (50) e `TOKENS_ARQUIVO` (JSON de tokens; ativa o modo Gateway).
+Variáveis: `ALVO_URL`, `TAXA_META` (510, com margem para a meta efetiva de 500), `TAXA_MAX` (700), `UNIDADES` (50) e `TOKENS_ARQUIVO` (JSON de tokens; ativa o modo Gateway).
 
 **Como ler o resultado:**
 
-- `http_req_duration{scenario:patamar}` p(95): é a meta;
-- `http_reqs{scenario:patamar}`: a taxa efetiva; deve ficar perto de 500/s;
-- `dropped_iterations` maior que zero: o k6 não conseguiu gerar a carga pedida, e a medição não vale para a meta. Aumente `maxVUs` ou rode o k6 em outra máquina;
+- `http_req_duration{scenario:patamar}` p(95): deve ficar abaixo de 200 ms;
+- `notificacoes_aceitas{scenario:patamar}`: o threshold exige 60.000 respostas `202` em 120 s, ou pelo menos 500 aceitas/s;
+- `dropped_iterations` deve ser analisado por fase; a margem de 510/s não substitui o threshold de aceitas;
 - `checks{scenario:patamar}` abaixo de 99%: veja quais códigos voltaram (`503` indica broker sem fila ou fora do ar).
 
 ### T6 — Isolamento por unidade

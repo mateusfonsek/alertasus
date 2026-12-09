@@ -64,13 +64,13 @@ flowchart TB
 
     class gestor person
     class gateway,ingestion,aggregation,alerts,query,broker,postgres,redis container
-    class painel,prometheus planned
+    class painel,prometheus container
     class unidade,simulador external
 
     style alertasus fill:transparent,stroke:#1168bd,stroke-width:2px,stroke-dasharray:3 3
 ```
 
-Bordas tracejadas indicam containers planejados que ainda não estão no `docker-compose.yml`. O Gateway é o único container com porta de tráfego da API publicada no host (8000); os demais serviços só são alcançáveis pela rede interna do Compose. Setas pontilhadas são tráfego de observabilidade, fora do fluxo de negócio. O Prometheus coleta `GET /metrics` via HTTP em cada um dos 4 serviços; essas setas foram omitidas para não cruzar o fluxo principal.
+Bordas tracejadas representam dependências externas e não alterações previstas no Compose. O Gateway é o único container com porta de tráfego da API publicada no host (8000); os demais serviços só são alcançáveis pela rede interna do Compose. Grafana publica a porta 3000 e Prometheus é interno. Setas pontilhadas são tráfego de observabilidade.
 
 ## Containers
 
@@ -79,13 +79,13 @@ Bordas tracejadas indicam containers planejados que ainda não estão no `docker
 | API Gateway | Kong 3.9.5 (modo DB-less) | Ponto único de entrada. Valida o JWT de cada unidade, restringe as rotas por papel (plugin `acl`: unidades só notificam, painel só consulta) e aplica rate limiting por consumer (20 req/s por unidade, 200 para o painel; HTTP 429 no excesso). Expõe métricas em `kong:8100/metrics`, só na rede interna. A configuração é gerada por `scripts/gerar_tokens.py`. | 8000 | Implementado |
 | Serviço de Ingestão | Python 3.12, FastAPI | Valida o payload conforme o [contrato](../contratos/evento-notificacao.md), descarta reenvios pelo ID da notificação (Redis) e publica o evento com confirmação do broker. Responde rápido porque não processa nada além disso. | interna (8001 só com `docker-compose.dev.yml`) | Implementado |
 | Broker de mensagens | RabbitMQ 3.13 | Exchange fanout copia cada evento para uma fila por consumidor. Cada fila tem uma fila de retry (TTL de 5 s) e uma DLQ ([ADR 0007](../adr/0007-topologia-retry-dlq.md)); a topologia é aplicada pelo contêiner `rabbitmq-topologia` antes de os serviços subirem. | 15672 (UI); 5672 interna | Implementado |
-| Serviço de Agregação | Python 3.12, FastAPI | Consome a fila de agregação e mantém as contagens por município, bairro e semana epidemiológica. | interna | Esqueleto no compose |
+| Serviço de Agregação | Python 3.12, FastAPI | Consome a fila de agregação e mantém as contagens por município, bairro e semana epidemiológica. | interna (8002 no modo dev) | Implementado |
 | Serviço de Alertas | Python 3.12, FastAPI | Consome a fila de alertas com retry e DLQ, mantém a própria contagem por agravo, região e semana (não depende da Agregação) e registra um alerta único quando o limiar do agravo é atingido ([README](../../services/alerts/README.md)). | interna (8003 só com `docker-compose.dev.yml`) | Implementado |
 | Banco de dados | PostgreSQL 16 | Armazena os casos processados, as Materialized Views e os alertas. | interna | No compose |
-| Serviço de Consulta | Python 3.12, FastAPI | API de leitura do painel. Só lê as views agregadas, com cache-aside no Redis. | interna | Esqueleto no compose |
+| Serviço de Consulta | Python 3.12, FastAPI | API de leitura do painel. Só lê as views agregadas, com cache-aside no Redis. | interna (8004 no modo dev) | Implementado |
 | Cache | Redis 7 | Guarda respostas de consulta com TTL curto para aliviar o Postgres e os IDs de notificações já vistas pela Ingestão ([ADR 0006](../adr/0006-idempotencia-notificacoes.md)). | interna | No compose |
-| Painel | Grafana | Interface da equipe de vigilância: casos por região e semana, alertas e métricas técnicas. | a definir | Planejado |
-| Métricas | Prometheus | Coleta métricas dos 4 serviços para os testes de carga e para o painel técnico. | a definir | Planejado |
+| Painel | Grafana 11.6.11 + Infinity | Interface da vigilância: casos por região e semana, alertas e métricas técnicas. | 3000 | Implementado |
+| Métricas | Prometheus 2.55.1 | Coleta métricas dos 4 serviços, RabbitMQ e Kong. | interna | Implementado |
 | Simulador de unidades | Python / k6 | Fora da fronteira do sistema. Faz o papel das unidades de saúde na demo ([`simulator/`](../../simulator/)) e nos testes de carga ([`tests/load/`](../../tests/load/)). | — | Implementado (perfil `demo` do compose; entra pelo Gateway) |
 
 ## Fluxos principais
@@ -115,12 +115,10 @@ Bordas tracejadas indicam containers planejados que ainda não estão no `docker
 | API Gateway (autenticação, rate limiting) | Gateway entre unidades/painel e os serviços |
 | Cache-Aside (complementar) | Consulta ↔ Redis ↔ PostgreSQL |
 
-## Pontos em aberto
+## Decisões consolidadas
 
-Estes itens afetam o diagrama e devem ser fechados nos ADRs (`docs/adr/`) ou no `docs/stack.md`. Depois disso, atualizar este arquivo.
-
-1. **Gateway: decidido e implementado.** O Kong 3.9.5 em modo DB-less está no Compose ([ADR 0005](../adr/0005-api-gateway-kong.md)); a caixa do Gateway é um container implementado.
-2. **Idempotência: decidido.** Duas camadas ([ADR 0006](../adr/0006-idempotencia-notificacoes.md)): a Ingestão reserva os IDs no Redis (seta Ingestão → Cache) e cada consumidor usa chave primária em `notificacao_id`.
-3. **Banco compartilhado.** Agregação, Alertas e Consulta usam o mesmo banco `alertasus`, o que é um *shared database* e não um *database-per-service*. Vale registrar esse trade-off num ADR: é mais simples para as Materialized Views, mas acopla os serviços ao mesmo esquema.
-4. **Origem dos dados do Grafana.** O diagrama segue a proposta (Grafana → Gateway → Consulta). A alternativa é o Grafana ler o PostgreSQL direto, mais simples de configurar, porém o painel deixaria de passar pelo cache e pela API de leitura.
-5. **Containers planejados fora do compose:** Grafana e Prometheus.
+1. **Gateway:** O Kong 3.9.5 em modo DB-less está no Compose ([ADR 0005](../adr/0005-api-gateway-kong.md)).
+2. **Idempotência:** duas camadas ([ADR 0006](../adr/0006-idempotencia-notificacoes.md)): Redis na Ingestão e chave primária nos consumidores.
+3. **Banco compartilhado:** Agregação, Alertas e Consulta usam o mesmo PostgreSQL com tabelas de dono único ([ADR 0009](../adr/0009-banco-compartilhado-dono-unico.md)).
+4. **Origem dos dados do Grafana:** Vigilância usa Grafana → Infinity → Kong → Consulta ([ADR 0010](../adr/0010-fonte-dados-grafana.md)); PostgreSQL fica como fallback diagnóstico.
+5. **Observabilidade:** Prometheus coleta os serviços, RabbitMQ e Kong; Grafana usa esse datasource e o datasource de Consulta ([ADR 0011](../adr/0011-observabilidade-prometheus-grafana.md)).

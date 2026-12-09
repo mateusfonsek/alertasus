@@ -36,7 +36,7 @@
       "type": "timeseries",
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
       "datasource": {"type": "prometheus", "uid": "Prometheus"},
-      "targets": [{"expr": "sum(rate(kong_http_requests_total{code=\"429\"}[5m]))", "refId": "A"}]
+      "targets": [{"expr": "sum by (consumer) (rate(kong_http_requests_total{code=\"429\"}[5m]))", "legendFormat": "{{consumer}}", "refId": "A"}]
     },
     {
       "title": "Mensagens nas DLQs",
@@ -51,7 +51,7 @@
       "gridPos": {"h": 8, "w": 8, "x": 8, "y": 16},
       "datasource": {"type": "prometheus", "uid": "Prometheus"},
       "targets": [
-        {"expr": "sum by (motivo) (rate(alertasus_eventos_dlq_total[5m]))", "legendFormat": "alertas: {{motivo}}", "refId": "A"}
+        {"expr": "sum by (job, motivo) (rate(alertasus_eventos_dlq_total[5m]))", "legendFormat": "{{job}}: {{motivo}}", "refId": "A"}
       ]
     },
     {

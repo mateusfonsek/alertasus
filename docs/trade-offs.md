@@ -2,8 +2,6 @@
 
 Tabela consolidada das principais decisões do AlertaSUS. Para cada uma: o que ganhamos, o que pagamos e em que situação mudaríamos. O raciocínio completo, com as alternativas descartadas, está nos [ADRs](adr/).
 
-As linhas marcadas com **(proposta)** são decisões do plano da equipe cujos ADRs ainda estão sendo escritos pelas frentes responsáveis. Quando o ADR for aceito, a linha deve ser conferida e o marcador removido.
-
 ## Arquitetura e comunicação
 
 | Decisão | Ganho | Custo | Quando mudaríamos |
@@ -29,9 +27,9 @@ As linhas marcadas com **(proposta)** são decisões do plano da equipe cujos AD
 | Decisão | Ganho | Custo | Quando mudaríamos |
 |---|---|---|---|
 | PostgreSQL com Materialized Views e Redis com cache-aside ([0003](adr/0003-postgresql-redis-materialized-views.md)) | Leitura de dados pré-agregados, com p95 baixo; o PostgreSQL continua sendo a fonte de verdade | Dados do painel desatualizados até o refresh da view e a expiração do cache | Se o painel precisasse de atualização instantânea, contadores atualizados por evento no lugar das views |
-| Um PostgreSQL compartilhado com tabelas de dono único (proposta, ADR 0009) | Um banco a operar; cada serviço só escreve nas próprias tabelas (os Alertas criam e escrevem só em `alertas_*`) | Acoplamento de infraestrutura: uma queda do banco afeta Agregação, Alertas e Consulta ao mesmo tempo | Com equipes separadas por serviço ou cargas muito diferentes, um banco por serviço |
-| Refresh periódico das views com `CONCURRENTLY` (proposta, ADR 0008) | A leitura não é bloqueada durante o refresh | Atraso de alguns segundos e custo de recalcular a view inteira | Com volume que torne o refresh caro, agregação incremental em tabelas |
-| Grafana lendo pela API de Consulta, via Gateway (proposta, ADR 0010) | Preserva o CQRS, o cache e a autenticação | Mais saltos até o dado e dependência do plugin Infinity | Se o plugin não atendesse, o Grafana leria o PostgreSQL direto, como já previsto no plano B |
+| Um PostgreSQL compartilhado com tabelas de dono único ([ADR 0009](adr/0009-banco-compartilhado-dono-unico.md)) | Um banco a operar; cada serviço só escreve nas próprias tabelas (os Alertas criam e escrevem só em `alertas_*`) | Acoplamento de infraestrutura: uma queda do banco afeta Agregação, Alertas e Consulta ao mesmo tempo | Com equipes separadas por serviço ou cargas muito diferentes, um banco por serviço |
+| Refresh periódico das views com `CONCURRENTLY` ([ADR 0008](adr/0008-refresh-materialized-views.md)) | A leitura não é bloqueada durante o refresh | Atraso de alguns segundos e custo de recalcular a view inteira | Com volume que torne o refresh caro, agregação incremental em tabelas |
+| Grafana lendo pela API de Consulta, via Gateway ([ADR 0010](adr/0010-fonte-dados-grafana.md)) | Preserva o CQRS, o cache e a autenticação | Mais saltos até o dado e dependência do plugin Infinity | Se o plugin não atendesse, o Grafana leria o PostgreSQL direto, como já previsto no plano B |
 
 ## Borda e operação
 

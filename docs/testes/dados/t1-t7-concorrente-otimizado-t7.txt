@@ -1,0 +1,283 @@
+Execução T7 concorrente com T1. Início esperado: 60 s após T1.
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: tests/load/consulta.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 200 max VUs, 1m30s max duration (incl. graceful stop):
+              * leitura: 100.00 iterations/s for 1m0s (maxVUs: 20-200, gracefulStop: 30s)
+
+time="2026-12-08T23:49:31Z" level=warning msg="Error from API server" error="listen tcp 127.0.0.1:6565: bind: address already in use"
+
+running (0m01.0s), 001/042 VUs, 76 complete and 0 interrupted iterations
+leitura   [   2% ] 001/042 VUs  0m01.0s/1m0s  100.00 iters/s
+
+running (0m02.0s), 003/042 VUs, 174 complete and 0 interrupted iterations
+leitura   [   3% ] 003/042 VUs  0m02.0s/1m0s  100.00 iters/s
+
+running (0m03.0s), 002/042 VUs, 275 complete and 0 interrupted iterations
+leitura   [   5% ] 002/042 VUs  0m03.0s/1m0s  100.00 iters/s
+
+running (0m04.0s), 001/042 VUs, 376 complete and 0 interrupted iterations
+leitura   [   7% ] 001/042 VUs  0m04.0s/1m0s  100.00 iters/s
+
+running (0m05.0s), 001/042 VUs, 476 complete and 0 interrupted iterations
+leitura   [   8% ] 001/042 VUs  0m05.0s/1m0s  100.00 iters/s
+
+running (0m06.0s), 000/042 VUs, 577 complete and 0 interrupted iterations
+leitura   [  10% ] 000/042 VUs  0m06.0s/1m0s  100.00 iters/s
+
+running (0m07.0s), 002/042 VUs, 675 complete and 0 interrupted iterations
+leitura   [  12% ] 002/042 VUs  0m07.0s/1m0s  100.00 iters/s
+
+running (0m08.0s), 000/042 VUs, 777 complete and 0 interrupted iterations
+leitura   [  13% ] 000/042 VUs  0m08.0s/1m0s  100.00 iters/s
+
+running (0m09.0s), 001/042 VUs, 876 complete and 0 interrupted iterations
+leitura   [  15% ] 001/042 VUs  0m09.0s/1m0s  100.00 iters/s
+
+running (0m10.0s), 001/042 VUs, 976 complete and 0 interrupted iterations
+leitura   [  17% ] 001/042 VUs  0m10.0s/1m0s  100.00 iters/s
+
+running (0m11.0s), 010/042 VUs, 1067 complete and 0 interrupted iterations
+leitura   [  18% ] 010/042 VUs  0m11.0s/1m0s  100.00 iters/s
+
+running (0m12.0s), 006/051 VUs, 1162 complete and 0 interrupted iterations
+leitura   [  20% ] 006/051 VUs  0m12.0s/1m0s  100.00 iters/s
+
+running (0m13.0s), 004/051 VUs, 1264 complete and 0 interrupted iterations
+leitura   [  22% ] 004/051 VUs  0m13.0s/1m0s  100.00 iters/s
+
+running (0m14.0s), 045/051 VUs, 1323 complete and 0 interrupted iterations
+leitura   [  23% ] 045/051 VUs  0m14.0s/1m0s  100.00 iters/s
+time="2026-12-08T23:49:46Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:46Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:46Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:46Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:46Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+
+running (0m15.0s), 006/051 VUs, 1462 complete and 0 interrupted iterations
+leitura   [  25% ] 006/051 VUs  0m15.0s/1m0s  100.00 iters/s
+time="2026-12-08T23:49:46Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+
+running (0m16.0s), 013/051 VUs, 1555 complete and 0 interrupted iterations
+leitura   [  27% ] 013/051 VUs  0m16.0s/1m0s  100.00 iters/s
+
+running (0m17.0s), 009/051 VUs, 1659 complete and 0 interrupted iterations
+leitura   [  28% ] 009/051 VUs  0m17.0s/1m0s  100.00 iters/s
+time="2026-12-08T23:49:49Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:49Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+
+running (0m18.0s), 079/079 VUs, 1661 complete and 0 interrupted iterations
+leitura   [  30% ] 079/079 VUs  0m18.0s/1m0s  100.00 iters/s
+time="2026-12-08T23:49:50Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+
+running (0m19.0s), 128/129 VUs, 1662 complete and 0 interrupted iterations
+leitura   [  32% ] 128/129 VUs  0m19.0s/1m0s  100.00 iters/s
+time="2026-12-08T23:49:50Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+
+running (0m20.0s), 169/169 VUs, 1681 complete and 0 interrupted iterations
+leitura   [  33% ] 169/169 VUs  0m20.0s/1m0s  100.00 iters/s
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:51Z" level=warning msg="Request Failed" error="Get \"http://127.0.0.1:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507&se_de=2026-40&se_ate=2026-52\": EOF"
+time="2026-12-08T23:49:52Z" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=leitura
+
+running (0m21.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  35% ] 200/200 VUs  0m21.0s/1m0s  100.00 iters/s
+
+running (0m22.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  37% ] 200/200 VUs  0m22.0s/1m0s  100.00 iters/s
+
+running (0m23.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  38% ] 200/200 VUs  0m23.0s/1m0s  100.00 iters/s
+
+running (0m24.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  40% ] 200/200 VUs  0m24.0s/1m0s  100.00 iters/s
+
+running (0m25.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  42% ] 200/200 VUs  0m25.0s/1m0s  100.00 iters/s
+
+running (0m26.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  43% ] 200/200 VUs  0m26.0s/1m0s  100.00 iters/s
+
+running (0m27.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  45% ] 200/200 VUs  0m27.0s/1m0s  100.00 iters/s
+
+running (0m28.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  47% ] 200/200 VUs  0m28.0s/1m0s  100.00 iters/s
+
+running (0m29.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  48% ] 200/200 VUs  0m29.0s/1m0s  100.00 iters/s
+
+running (0m30.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  50% ] 200/200 VUs  0m30.0s/1m0s  100.00 iters/s
+
+running (0m31.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  52% ] 200/200 VUs  0m31.0s/1m0s  100.00 iters/s
+
+running (0m32.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  53% ] 200/200 VUs  0m32.0s/1m0s  100.00 iters/s
+
+running (0m33.0s), 200/200 VUs, 1683 complete and 0 interrupted iterations
+leitura   [  55% ] 200/200 VUs  0m33.0s/1m0s  100.00 iters/s
+
+running (0m34.0s), 004/200 VUs, 1959 complete and 0 interrupted iterations
+leitura   [  57% ] 004/200 VUs  0m34.0s/1m0s  100.00 iters/s
+
+running (0m35.0s), 001/200 VUs, 2062 complete and 0 interrupted iterations
+leitura   [  58% ] 001/200 VUs  0m35.0s/1m0s  100.00 iters/s
+
+running (0m36.0s), 001/200 VUs, 2162 complete and 0 interrupted iterations
+leitura   [  60% ] 001/200 VUs  0m36.0s/1m0s  100.00 iters/s
+
+running (0m37.0s), 001/200 VUs, 2262 complete and 0 interrupted iterations
+leitura   [  62% ] 001/200 VUs  0m37.0s/1m0s  100.00 iters/s
+
+running (0m38.0s), 001/200 VUs, 2362 complete and 0 interrupted iterations
+leitura   [  63% ] 001/200 VUs  0m38.0s/1m0s  100.00 iters/s
+
+running (0m39.0s), 002/200 VUs, 2461 complete and 0 interrupted iterations
+leitura   [  65% ] 002/200 VUs  0m39.0s/1m0s  100.00 iters/s
+
+running (0m40.0s), 002/200 VUs, 2561 complete and 0 interrupted iterations
+leitura   [  67% ] 002/200 VUs  0m40.0s/1m0s  100.00 iters/s
+
+running (0m41.0s), 007/200 VUs, 2656 complete and 0 interrupted iterations
+leitura   [  68% ] 007/200 VUs  0m41.0s/1m0s  100.00 iters/s
+
+running (0m42.0s), 001/200 VUs, 2762 complete and 0 interrupted iterations
+leitura   [  70% ] 001/200 VUs  0m42.0s/1m0s  100.00 iters/s
+
+running (0m43.0s), 004/200 VUs, 2859 complete and 0 interrupted iterations
+leitura   [  72% ] 004/200 VUs  0m43.0s/1m0s  100.00 iters/s
+
+running (0m44.0s), 005/200 VUs, 2958 complete and 0 interrupted iterations
+leitura   [  73% ] 005/200 VUs  0m44.0s/1m0s  100.00 iters/s
+
+running (0m45.0s), 003/200 VUs, 3060 complete and 0 interrupted iterations
+leitura   [  75% ] 003/200 VUs  0m45.0s/1m0s  100.00 iters/s
+
+running (0m46.0s), 009/200 VUs, 3154 complete and 0 interrupted iterations
+leitura   [  77% ] 009/200 VUs  0m46.0s/1m0s  100.00 iters/s
+
+running (0m47.0s), 027/200 VUs, 3236 complete and 0 interrupted iterations
+leitura   [  78% ] 027/200 VUs  0m47.0s/1m0s  100.00 iters/s
+
+running (0m48.0s), 022/200 VUs, 3341 complete and 0 interrupted iterations
+leitura   [  80% ] 022/200 VUs  0m48.0s/1m0s  100.00 iters/s
+
+running (0m49.0s), 033/200 VUs, 3430 complete and 0 interrupted iterations
+leitura   [  82% ] 033/200 VUs  0m49.0s/1m0s  100.00 iters/s
+
+running (0m50.0s), 031/200 VUs, 3532 complete and 0 interrupted iterations
+leitura   [  83% ] 031/200 VUs  0m50.0s/1m0s  100.00 iters/s
+
+running (0m51.0s), 011/200 VUs, 3652 complete and 0 interrupted iterations
+leitura   [  85% ] 011/200 VUs  0m51.0s/1m0s  100.00 iters/s
+
+running (0m52.0s), 008/200 VUs, 3755 complete and 0 interrupted iterations
+leitura   [  87% ] 008/200 VUs  0m52.0s/1m0s  100.00 iters/s
+
+running (0m53.0s), 063/200 VUs, 3800 complete and 0 interrupted iterations
+leitura   [  88% ] 063/200 VUs  0m53.0s/1m0s  100.00 iters/s
+
+running (0m54.0s), 107/200 VUs, 3856 complete and 0 interrupted iterations
+leitura   [  90% ] 107/200 VUs  0m54.0s/1m0s  100.00 iters/s
+
+running (0m55.0s), 098/200 VUs, 3965 complete and 0 interrupted iterations
+leitura   [  92% ] 098/200 VUs  0m55.0s/1m0s  100.00 iters/s
+
+running (0m56.0s), 082/200 VUs, 4081 complete and 0 interrupted iterations
+leitura   [  93% ] 082/200 VUs  0m56.0s/1m0s  100.00 iters/s
+
+running (0m57.0s), 158/200 VUs, 4105 complete and 0 interrupted iterations
+leitura   [  95% ] 158/200 VUs  0m57.0s/1m0s  100.00 iters/s
+
+running (0m58.0s), 199/200 VUs, 4126 complete and 0 interrupted iterations
+leitura   [  97% ] 199/200 VUs  0m58.0s/1m0s  100.00 iters/s
+
+running (0m59.5s), 144/200 VUs, 4263 complete and 0 interrupted iterations
+leitura   [  99% ] 200/200 VUs  0m59.6s/1m0s  100.00 iters/s
+
+running (1m00.0s), 151/200 VUs, 4350 complete and 0 interrupted iterations
+leitura   [ 100% ] 151/200 VUs  1m00.0s/1m0s  100.00 iters/s
+
+running (1m01.0s), 059/200 VUs, 4444 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m02.0s), 038/200 VUs, 4465 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m03.0s), 038/200 VUs, 4465 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m04.0s), 035/200 VUs, 4468 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m05.0s), 031/200 VUs, 4472 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m06.0s), 017/200 VUs, 4486 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m07.0s), 006/200 VUs, 4497 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m08.0s), 003/200 VUs, 4500 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+running (1m09.0s), 003/200 VUs, 4500 complete and 0 interrupted iterations
+leitura ↓ [ 100% ] 153/200 VUs  1m0s  100.00 iters/s
+
+     ✗ T7 status 200
+      ↳  99% — ✓ 4466 / ✗ 37
+
+   ✓ checks.........................: 99.17% 4466 out of 4503
+     data_received..................: 7.2 MB 104 kB/s
+     data_sent......................: 1.6 MB 23 kB/s
+     dropped_iterations.............: 1498   21.631211/s
+     http_req_blocked...............: avg=92.05µs  min=2.95µs   med=9.97µs  max=140.49ms p(90)=39.12µs p(95)=289.17µs
+     http_req_connecting............: avg=36.39µs  min=0s       med=0s      max=15.7ms   p(90)=0s      p(95)=197.74µs
+   ✗ http_req_duration..............: avg=1.01s    min=194.41µs med=19.79ms max=23.73s   p(90)=2s      p(95)=9.28s   
+       { expected_response:true }...: avg=1.02s    min=1.8ms    med=20.34ms max=23.73s   p(90)=2s      p(95)=9.37s   
+     http_req_failed................: 0.82%  37 out of 4503
+     http_req_receiving.............: avg=583.67µs min=0s       med=98.74µs max=142.5ms  p(90)=178.3µs p(95)=279.07µs
+     http_req_sending...............: avg=380.45µs min=7.61µs   med=35.15µs max=913.99ms p(90)=72.86µs p(95)=108.18µs
+     http_req_tls_handshaking.......: avg=0s       min=0s       med=0s      max=0s       p(90)=0s      p(95)=0s      
+     http_req_waiting...............: avg=1.01s    min=169.87µs med=19.45ms max=23.73s   p(90)=2s      p(95)=9.28s   
+   ✗ http_reqs......................: 4503   65.023593/s
+     iteration_duration.............: avg=1.01s    min=453.25µs med=20.44ms max=23.73s   p(90)=2s      p(95)=9.28s   
+     iterations.....................: 4503   65.023593/s
+     vus............................: 3      min=0            max=200
+     vus_max........................: 200    min=42           max=200
+
+
+running (1m09.3s), 000/200 VUs, 4503 complete and 0 interrupted iterations
+leitura ✓ [ 100% ] 000/200 VUs  1m0s  100.00 iters/s
+time="2026-12-08T23:50:41Z" level=error msg="thresholds on metrics 'http_req_duration, http_reqs' have been crossed"
+
+Exit code: 99

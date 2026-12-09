@@ -13,7 +13,7 @@ Cada arquivo desta pasta registra uma decisão de arquitetura do AlertaSUS: o pr
 | [0007](0007-topologia-retry-dlq.md) | Topologia de retry e DLQ no RabbitMQ | Aceito; implementado no Projeto 03 |
 | [0008](0008-refresh-materialized-views.md) | Atualização das Materialized Views | Aceito; implementado na Agregação |
 | [0009](0009-banco-compartilhado-dono-unico.md) | Banco compartilhado com tabelas de dono único | Aceito; implementado no Projeto 03 |
-| [0010](0010-fonte-dados-grafana.md) | Fonte de dados do Grafana | Proposto; fallback PostgreSQL provisionado |
+| [0010](0010-fonte-dados-grafana.md) | Fonte de dados do Grafana | Aceito; Infinity via Kong/Consulta, PostgreSQL como fallback |
 | [0011](0011-observabilidade-prometheus-grafana.md) | Observabilidade com Prometheus e Grafana | Proposto; containers e provisionamento implementados |
 
 O status de cada linha resume o campo **Status** do próprio ADR. Quando um ADR mudar, atualize também esta tabela.

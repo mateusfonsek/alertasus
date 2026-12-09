@@ -5,7 +5,7 @@ Sistema distribuído, orientado a eventos, para receber notificações de agravo
 > **Disciplina:** Engenharia de Sistemas Distribuídos (2026.2), UFPB
 > **Entrega atual:** Projeto 03 (11/12/2026), código funcional com testes e documentação final, em andamento.
 > **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão, o Serviço de Alertas e a infraestrutura (RabbitMQ com filas, retry e DLQ; PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T4, T5, T8 e T9), de resiliência (T3) e de carga (T1 e T6). O Serviço de Agregação grava os casos de forma idempotente e mantém as Materialized Views por bairro e município (refresh concorrente a cada 3 s), e o Serviço de Consulta expõe as leituras com cache-aside no Redis.
-> **Stack:** veja [docs/stack.md](docs/stack.md) para tecnologias configuradas, instruções locais e itens ainda planejados.
+> **Stack:** veja [docs/stack.md](docs/stack.md) para tecnologias configuradas e instruções locais.
 > **Documentação:** o índice está em [docs/README.md](docs/README.md). A entrega anterior ([entrega-2.2.md](docs/entrega-2/entrega-2.2.md)) é um registro histórico do Projeto 02.
 
 Todos os dados usados no projeto são **sintéticos**. Nenhuma informação real de pacientes é usada.
@@ -60,7 +60,7 @@ flowchart LR
     PAINEL[Painel] --> GW
 ```
 
-Este diagrama é um resumo do fluxo. Os diagramas C4 (níveis 1 e 2) estão em [`docs/c4/`](docs/c4/) e consolidados no [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md#1-diagrama-c4); eles detalham também a observabilidade (Prometheus) e indicam quais containers já fazem parte do Compose e quais ainda estão planejados. Os ADRs estão em [`docs/adr/`](docs/adr/).
+Este diagrama é um resumo do fluxo. Os diagramas C4 (níveis 1 e 2) estão em [`docs/c4/`](docs/c4/) e consolidados no [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md#1-diagrama-c4); eles detalham a observabilidade por Prometheus e Grafana já incluída no Compose. Os ADRs estão em [`docs/adr/`](docs/adr/).
 
 ## Padrões arquiteturais e áreas técnicas
 
@@ -78,11 +78,11 @@ São cinco padrões da Seção 5 do enunciado, cobrindo quatro áreas. O mínimo
 
 | Camada | Tecnologia | Situação |
 |---|---|---|
-| Serviços | Python 3.12 com FastAPI | Ingestão e Alertas implementados; Agregação e Consulta são esqueletos com `/health` |
+| Serviços | Python 3.12 com FastAPI | Ingestão, Agregação, Alertas e Consulta implementados |
 | Mensageria | RabbitMQ 3.13 (fanout exchange e DLQ nativas) | Topologia com fila, retry e DLQ por consumidor ([ADR 0007](docs/adr/0007-topologia-retry-dlq.md)) |
-| Dados | PostgreSQL 16 (Materialized Views) e Redis 7 (cache de consultas) | Tabelas do Serviço de Alertas e idempotência no Redis em uso; views e cache pendentes |
+| Dados | PostgreSQL 16 (Materialized Views) e Redis 7 (cache de consultas) | Dados e views implementados pela Frente 3; cache-aside da Consulta implementado pela Frente 4 |
 | Gateway | Kong 3.9.5 em modo DB-less ([ADR 0005](docs/adr/0005-api-gateway-kong.md)) | No Compose (JWT, ACL, rate limiting e métricas) |
-| Painel e observabilidade | Grafana e Prometheus | Planejado |
+| Painel e observabilidade | Grafana e Prometheus | Provisionados no Compose |
 | Infra e CI | Docker Compose e GitHub Actions | Em uso |
 | Testes de carga e resiliência | k6 e Python | Scripts T1 e T6 em `tests/load/`; T3 (zero perda) em `tests/resilience/` |
 
@@ -334,14 +334,14 @@ Mais detalhes do Projeto 02 na seção 7 do [`docs/entrega-2/entrega-2.2.md`](do
 
 **Projeto 03**
 
-Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatro itens exigidos pelo enunciado: ferramentas, onde atuaram, como foram orientadas e avaliação honesta. A consolidação desta seção é do João Victor, até 09/12/2026. Os campos marcados como "A preencher" ainda não foram preenchidos.
+Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatro itens exigidos pelo enunciado: ferramentas, onde atuaram, como foram orientadas e avaliação honesta. A consolidação desta seção é do João Victor, até 09/12/2026. A declaração da Frente 1 continua pendente de confirmação pela integrante responsável; ela não foi inferida nesta revisão.
 
 ### Frente 1 — Ana Clara: contrato, Ingestão e simulador
 
-- **Ferramentas:** _A preencher pelo(a) integrante._
-- **Onde atuou:** _A preencher pelo(a) integrante._
-- **Como foi orientada:** _A preencher pelo(a) integrante._
-- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _A preencher pelo(a) integrante._
+- **Ferramentas:** _Pendente de declaração da integrante responsável._
+- **Onde atuou:** _Pendente de declaração da integrante responsável._
+- **Como foi orientada:** _Pendente de declaração da integrante responsável._
+- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _Pendente de declaração da integrante responsável._
 
 ### Frente 2 — Mateus: mensageria, confiabilidade e Alertas
 
@@ -448,11 +448,14 @@ Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatr
   `status-projeto-03-sd.md`, pelo contrato da notificação, pelos padrões dos serviços
   existentes e pela exigência de validar contra o repositório antes de concluir.
 - **Avaliação honesta:** a implementação cobre consulta e observabilidade independentes
-  das dependências da Frente 3. Os testes unitários passaram e o T10 passou em carga real.
-  O T7 ficou bloqueado pela ausência da tabela `casos` e das views da Agregação. O
-  Grafana foi provisionado com fallback PostgreSQL até o fluxo HTTP pelo Kong ficar
-  ativo para os painéis de vigilância; a implementação não afirma que dependências
-  externas ausentes estão prontas.
+  das dependências de escrita da Frente 3. Os testes unitários passaram (21); o T10
+  passou em carga real, inclusive com Redis interrompido; e o T7 isolado pelo Kong
+  passou com 99,81 req/s e p95 de 5,01 ms.
+  O T7 simultâneo com o T1 não atingiu a meta de 100 req/s (49,27 req/s), portanto
+  não foi registrado como aprovado nesse cenário.
+  O Grafana atual usa o datasource Infinity pelo Kong para os três painéis de
+  Vigilância; o painel foi corrigido e validado visualmente. O PostgreSQL permanece
+  provisionado como fallback diagnóstico, não como fonte principal da Vigilância.
 
 ### Frente 5 — Icaro: Gateway, segurança e CI
 

@@ -90,6 +90,7 @@ services:
     environment:
       RABBITMQ_URL: amqp://${RABBITMQ_USER:?defina no .env (copie .env.example)}:${RABBITMQ_PASS:?defina no .env (copie .env.example)}@rabbitmq:5672/
       REDIS_URL: redis://redis:6379/0
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiprocess
       SERVICE_NAME: ingestion
       # Nos testes de carga: LOG_LEVEL=WARNING docker compose up -d ingestion
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -201,15 +202,16 @@ services:
       - alertasus-net
 
   grafana:
-    image: grafana/grafana:11.4.0
+    image: grafana/grafana:11.6.11
     container_name: alertasus-grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?defina no .env (copie .env.example)}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina no .env (copie .env.example)}
       GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_INSTALL_PLUGINS: yesoreyeram-infinity-datasource
+      GF_INSTALL_PLUGINS: yesoreyeram-infinity-datasource 4.1.8
+      GRAFANA_QUERY_TOKEN: ${GRAFANA_QUERY_TOKEN:?defina no .env o JWT do consumer painel}
       POSTGRES_USER: ${POSTGRES_USER:?defina no .env (copie .env.example)}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env (copie .env.example)}
       POSTGRES_DB: ${POSTGRES_DB:?defina no .env (copie .env.example)}
@@ -260,8 +262,6 @@ services:
         condition: service_healthy
     networks:
       - alertasus-net
-
-  # Grafana (Gleice): quando for adicionado ao compose, publicar só a porta dele no host.
 
   # ----- Ferramentas (fora da fronteira do sistema) -----
   # Só sobe sob demanda e passa pelo Gateway, com os tokens de gateway/tokens.json

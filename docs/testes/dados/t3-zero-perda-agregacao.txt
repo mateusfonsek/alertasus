@@ -1,0 +1,16 @@
+T3 — zero perda | consumidor: aggregation | fila: agregacao.notificacoes | tabela: casos
+carga: 100/s por 120s; aggregation parado de t=20s a t=80s
+
+  t=   0.0s  carga iniciada
+  t=  21.2s  aggregation parado
+  t=  83.6s  aggregation religado; 5466 mensagens retidas em agregacao.notificacoes
+  t= 120.0s  carga encerrada: 12000 notificações enviadas
+  t= 120.1s  drenagem encerrada: 12000 notificações gravadas
+
+Resultado
+  respostas da Ingestão     202: 12000
+  aceitas (202)             12000
+  retidas na fila (máximo)  5466
+  gravadas em casos         12000
+  perdidas                  0
+  T3 PASSOU: contagem gravada = total aceito, com aggregation fora do ar durante a carga

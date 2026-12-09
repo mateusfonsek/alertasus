@@ -49,7 +49,11 @@ jobs:
           sed -i "s|^LOG_LEVEL=.*|LOG_LEVEL=WARNING|" .env
 
       - name: Gerar kong.yml e tokens
-        run: python scripts/gerar_tokens.py
+        run: |
+          python scripts/gerar_tokens.py
+          TOKEN_PAINEL=$(python -c "import json; print(json.load(open('gateway/tokens.json'))['painel'])")
+          sed -i "s|^GRAFANA_QUERY_TOKEN=.*|GRAFANA_QUERY_TOKEN=$TOKEN_PAINEL|" .env
+          echo "::add-mask::$TOKEN_PAINEL"
 
       - name: Subir o ambiente
         run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait

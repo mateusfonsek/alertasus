@@ -29,6 +29,11 @@ export function unidadeAleatoria(primeira = 1) {
   return `unidade-${String(randomIntBetween(primeira, N_UNIDADES)).padStart(3, '0')}`;
 }
 
+export function unidadePorVU(numeroVU) {
+  const numeroUnidade = ((numeroVU - 1) % N_UNIDADES) + 1;
+  return `unidade-${String(numeroUnidade).padStart(3, '0')}`;
+}
+
 export function novaNotificacao() {
   const municipio = randomItem(CODIGOS);
   const hoje = hojeLocal();

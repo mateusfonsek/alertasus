@@ -9,10 +9,11 @@
 //   k6 run --summary-export ../../docs/testes/dados/t1-ingestao.json ingestao.js
 import http from 'k6/http';
 import { check } from 'k6';
+import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
-import { cabecalhos, novaNotificacao, unidadeAleatoria, URL_NOTIFICACOES } from './lib/notificacao.js';
+import { cabecalhos, novaNotificacao, unidadePorVU, URL_NOTIFICACOES } from './lib/notificacao.js';
 
-const TAXA_META = Number(__ENV.TAXA_META || 500);
+const TAXA_META = Number(__ENV.TAXA_META || 510);
 const TAXA_MAX = Number(__ENV.TAXA_MAX || 700);
 // Caminho absoluto, ou relativo a esta pasta (tests/load).
 const TOKENS = __ENV.TOKENS_ARQUIVO ? JSON.parse(open(__ENV.TOKENS_ARQUIVO)) : null;
@@ -20,8 +21,8 @@ const TOKENS = __ENV.TOKENS_ARQUIVO ? JSON.parse(open(__ENV.TOKENS_ARQUIVO)) : n
 const aceitas = new Counter('notificacoes_aceitas');
 
 export const options = {
-  discardResponseBodies: true,
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
+  discardResponseBodies: true,
   scenarios: {
     aquecimento: {
       executor: 'ramping-arrival-rate',
@@ -56,6 +57,7 @@ export const options = {
   thresholds: {
     'http_req_duration{scenario:patamar}': ['p(95)<200'],
     'checks{scenario:patamar}': ['rate>0.99'],
+    'notificacoes_aceitas{scenario:patamar}': ['count>=60000'],
     // Métricas por fase, para o relatório:
     'http_req_duration{scenario:acima_da_meta}': [],
     'http_reqs{scenario:patamar}': [],
@@ -63,13 +65,13 @@ export const options = {
 };
 
 export default function () {
-  const unidade = unidadeAleatoria();
+  const unidade = unidadePorVU(__VU);
   const resposta = http.post(URL_NOTIFICACOES, JSON.stringify(novaNotificacao()), {
     headers: cabecalhos(unidade, TOKENS),
     tags: { name: 'POST /api/v1/notificacoes' },
   });
   const aceita = check(resposta, { 'status 202': (r) => r.status === 202 });
   if (aceita) {
-    aceitas.add(1);
+    aceitas.add(1, { scenario: exec.scenario.name });
   }
 }

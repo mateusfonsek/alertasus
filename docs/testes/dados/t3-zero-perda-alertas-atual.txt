@@ -1,0 +1,16 @@
+T3 — zero perda | consumidor: alerts | fila: alertas.notificacoes | tabela: alertas_processadas
+carga: 100/s por 120s; alerts parado de t=20s a t=80s
+
+  t=   0.0s  carga iniciada
+  t=  20.8s  alerts parado
+  t=  83.7s  alerts religado; 4979 mensagens retidas em alertas.notificacoes
+  t= 120.0s  carga encerrada: 12000 notificações enviadas
+  t= 120.1s  drenagem encerrada: 12000 notificações gravadas
+
+Resultado
+  respostas da Ingestão            202: 12000
+  aceitas (202)                    12000
+  retidas na fila (máximo)         4979
+  gravadas em alertas_processadas  12000
+  perdidas                         0
+  T3 PASSOU: contagem gravada = total aceito, com alerts fora do ar durante a carga

@@ -6,6 +6,7 @@ notificacao_id e publica o evento na exchange fanout do RabbitMQ.
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from time import perf_counter
@@ -14,7 +15,12 @@ from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    generate_latest,
+)
+from prometheus_client import multiprocess
 from redis.exceptions import RedisError
 
 from app.config import Config
@@ -189,7 +195,7 @@ def create_app(
         if idempotencia_ativa:
             await _sem_falhar(registro.confirmar(notificacao_id), contexto)
         NOTIFICACOES.labels("aceita").inc()
-        log.info(
+        log.debug(
             "notificação aceita",
             extra={"contexto": {**contexto, "evento_id": str(evento.evento_id)}},
         )
@@ -229,7 +235,14 @@ def create_app(
 
     @app.get("/metrics", include_in_schema=False)
     def metrics() -> Response:
-        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+        multiprocess_dir = os.getenv("PROMETHEUS_MULTIPROC_DIR")
+        if multiprocess_dir:
+            registry = CollectorRegistry()
+            multiprocess.MultiProcessCollector(registry)
+            corpo = generate_latest(registry)
+        else:
+            corpo = generate_latest()
+        return Response(corpo, media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/")
     def root() -> dict:

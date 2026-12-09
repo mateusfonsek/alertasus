@@ -52,7 +52,7 @@ No Projeto 02 a base era um conjunto de esqueletos FastAPI com `/health`. No Pro
 | Borda | Kong 3.9.5 (DB-less), única porta de entrada da API (8000) |
 | Aplicação | Ingestão, Agregação, Alertas e Consulta (Python 3.12, FastAPI) |
 | Infraestrutura | RabbitMQ 3.13, `rabbitmq-topologia` (execução única), PostgreSQL 16, Redis 7 |
-| Observabilidade | Prometheus 2.55.1 e Grafana 11.4.0 (porta 3000) |
+| Observabilidade | Prometheus 2.55.1 e Grafana 11.6.11 (porta 3000) |
 | Ferramenta (perfil `demo`) | Simulador de unidades de saúde |
 
 O contrato da notificação (API de envio, evento no RabbitMQ e obrigações dos consumidores) está em [`docs/contratos/evento-notificacao.md`](../contratos/evento-notificacao.md) e é a fonte de verdade entre as frentes.
@@ -63,7 +63,6 @@ O contrato da notificação (API de envio, evento no RabbitMQ e obrigações dos
 
 Resumo do que o Compose sobe nesta entrega. Os diagramas C4 oficiais (níveis 1 e 2) ficam em [`docs/c4/`](../c4/).
 
-<!-- TODO: substituir/conferir este diagrama pelo C4 final da Ana Clara (docs/c4/nivel-2-containers.md); na data desta versão o C4 ainda marca Agregação e Consulta como "esqueleto" e Grafana/Prometheus como "planejado". -->
 
 ```mermaid
 flowchart TB
@@ -82,7 +81,7 @@ flowchart TB
         alr["Alertas<br/>[FastAPI]<br/>contagem própria, limiar"]
         pg[("PostgreSQL 16<br/>casos, Materialized Views, alertas")]
         qry["Consulta<br/>[FastAPI]<br/>somente leitura, cache-aside"]
-        graf["Grafana 11.4"]
+        graf["Grafana 11.6.11"]
         prom[("Prometheus")]
     end
 
@@ -110,8 +109,8 @@ O enunciado exige que os padrões estejam implementados e demonstrados, e não a
 |---|---|---|---|
 | **Queues, Pub/Sub e Messaging Fanout** (escalabilidade) | Exchange `notificacoes` (fanout, durável) e uma fila por consumidor em [`infra/rabbitmq/definitions.json`](../../infra/rabbitmq/definitions.json), aplicadas pelo `rabbitmq-topologia`. A Ingestão publica com *publisher confirms* e `mandatory` ([`services/ingestion/`](../../services/ingestion/)). Agregação e Alertas consomem filas próprias e o Serviço de Alertas mantém **contagem própria**, sem ler as views da Agregação | T3: com um consumidor parado durante a carga, as mensagens ficam retidas na fila dele e o outro segue processando. Demo do bloco 4: derrubar a Agregação, mostrar que os alertas continuam e conferir zero perda ao religar | [`t3-zero-perda-alertas.txt`](../testes/dados/t3-zero-perda-alertas.txt), [`t3-zero-perda-broker.txt`](../testes/dados/t3-zero-perda-broker.txt) |
 | **Materialized View** (desempenho) | [`services/aggregation/app/esquema.sql`](../../services/aggregation/app/esquema.sql): `mv_casos_bairro_semana` e `mv_casos_municipio_semana`, com índice único. [`refresh.py`](../../services/aggregation/app/refresh.py) e [`repositorio.py`](../../services/aggregation/app/repositorio.py): `REFRESH MATERIALIZED VIEW CONCURRENTLY` a cada 3 s (`REFRESH_INTERVALO_S`), sob trava consultiva ([ADR 0008](../adr/0008-refresh-materialized-views.md)) | T2 mede, no histograma `atraso_fim_a_fim_segundos`, o tempo entre o envio pela unidade e o caso aparecer nas views. Demo do bloco 3: cenário `surto` aparecendo no painel | T2 **aprovado** (p95 de 5,74 s). A Consulta e o painel Vigilância leem as views |
-| **CQRS** (desempenho) | Escrita: Kong → Ingestão → RabbitMQ → Agregação/Alertas. Leitura: Kong → Consulta ([`services/query/`](../../services/query/)), que só executa `SELECT` e nunca escreve. Cada lado tem serviço, imagem e escala próprios | T3: a Ingestão aceitou 100% das notificações com um consumidor fora do ar. T7: leitura sob carga junto com a ingestão. T10: leitura continua com o Redis parado | T3 aprovado; T7 **pendente**; T10 aprovado ([`t10-cache-aside.txt`](../testes/dados/t10-cache-aside.txt)) |
-| **Retry Pattern e DLQ** (confiabilidade) | Para cada consumidor: fila principal, `<consumidor>.retry` (TTL de 5 s, devolve à principal) e `<consumidor>.dlq` ([ADR 0007](../adr/0007-topologia-retry-dlq.md)). Consumidor com `ack` manual, cabeçalho `x-tentativas`, até 5 tentativas, cópia publicada com confirmação antes do `ack`: [`services/alerts/app/consumidor.py`](../../services/alerts/app/consumidor.py) e [`services/aggregation/app/consumidor.py`](../../services/aggregation/app/consumidor.py) | T5: JSON malformado e município `9999999` vão para a DLQ com `x-motivo`. T11: com o PostgreSQL parado, as mensagens passam pelo retry e são gravadas quando ele volta. Teste manual registrado no ADR 0007: PostgreSQL parado por 18 s, nenhuma mensagem na DLQ | T5 aprovado para os Alertas ([`t5-t9-integracao.txt`](../testes/dados/t5-t9-integracao.txt)); T5 da Agregação e T11 **a executar** |
+| **CQRS** (desempenho) | Escrita: Kong → Ingestão → RabbitMQ → Agregação/Alertas. Leitura: Kong → Consulta ([`services/query/`](../../services/query/)), que só executa `SELECT` e nunca escreve. Cada lado tem serviço, imagem e escala próprios | T3: a Ingestão aceitou 100% das notificações com um consumidor fora do ar. T7: leitura sob carga junto com a ingestão. T10: leitura continua com o Redis parado | T3 aprovado; T7 aprovado isolado e não aprovado simultaneamente; T10 aprovado ([`t10-cache-aside-atual.txt`](../testes/dados/t10-cache-aside-atual.txt)) |
+| **Retry Pattern e DLQ** (confiabilidade) | Para cada consumidor: fila principal, `<consumidor>.retry` (TTL de 5 s, devolve à principal) e `<consumidor>.dlq` ([ADR 0007](../adr/0007-topologia-retry-dlq.md)). Consumidor com `ack` manual, cabeçalho `x-tentativas`, até 5 tentativas, cópia publicada com confirmação antes do `ack`: [`services/alerts/app/consumidor.py`](../../services/alerts/app/consumidor.py) e [`services/aggregation/app/consumidor.py`](../../services/aggregation/app/consumidor.py) | T5: JSON malformado e município `9999999` vão para a DLQ com `x-motivo`. T11: com o PostgreSQL parado, as mensagens passam pelo retry e são gravadas quando ele volta. Teste manual registrado no ADR 0007: PostgreSQL parado por 18 s, nenhuma mensagem na DLQ | T5 aprovado para Alertas e Agregação; T11 aprovado ([`t5-t9-integracao.txt`](../testes/dados/t5-t9-integracao.txt), [`t4-t5-agregacao-integracao.txt`](../testes/dados/t4-t5-agregacao-integracao.txt), [`t11-retry-transitorio.txt`](../testes/dados/t11-retry-transitorio.txt)) |
 | **API Gateway** (segurança) | Kong DB-less, configuração gerada por [`scripts/gerar_tokens.py`](../../scripts/gerar_tokens.py): um *consumer* JWT por unidade (`unidade-001` … `unidade-050`) e um `painel`; plugins `jwt` (só cabeçalho, `exp` verificado), `acl` (unidades só notificam; painel só consulta), `rate-limiting` por consumer (20 req/s por unidade, 200 req/s para o painel) e `prometheus` ([ADR 0005](../adr/0005-api-gateway-kong.md)) | T8: sem token, token inválido, expirado ou de outro segredo → `401`; painel tentando notificar → `403`; cabeçalho `X-Consumer-Username` falsificado é sobrescrito. T6: unidade abusiva recebe `429` e as demais mantêm o p95. Demo do bloco 2 | [`t8-autenticacao.txt`](../testes/dados/t8-autenticacao.txt), [`t6-isolamento.txt`](../testes/dados/t6-isolamento.txt), [`t6-linha-de-base.txt`](../testes/dados/t6-linha-de-base.txt), [`t6-kong-metrics-429.txt`](../testes/dados/t6-kong-metrics-429.txt) |
 
 ### 2.3 Padrões complementares
@@ -136,7 +135,7 @@ O enunciado exige que os padrões estejam implementados e demonstrados, e não a
 | PostgreSQL | 16-alpine | Fonte de verdade: casos, views e alertas; volume `pg_data` | — | — | interna |
 | Redis | 7-alpine | Idempotência da Ingestão e cache da Consulta | — | — | interna |
 | Prometheus | v2.55.1 | Coleta a cada 15 s: 4 serviços, RabbitMQ e Kong | — | — | interna |
-| Grafana | 11.4.0 | Painéis "Vigilância" e "Técnico", provisionados por arquivo | — | — | 3000 |
+| Grafana | 11.6.11 | Painéis "Vigilância" e "Técnico", provisionados por arquivo | — | — | 3000 |
 | Simulador | Python | Cenários `normal`, `surto`, `duplicadas`, `invalidas` e `unidade-abusiva`, pelo Gateway com os tokens gerados | — | — | — |
 
 Todos os serviços de aplicação expõem `GET /health` (liveness), `GET /ready` (dependências; usado no healthcheck do Compose) e `GET /metrics`, escrevem logs em JSON com o `notificacao_id` e são configurados só por variáveis de ambiente.
@@ -194,11 +193,10 @@ Cada decisão está em um arquivo próprio em [`docs/adr/`](../adr/), com contex
 | [0006](../adr/0006-idempotencia-notificacoes.md) | Idempotência das notificações em duas camadas | Ana Clara | Aceito; Ingestão, Alertas e Agregação |
 | [0007](../adr/0007-topologia-retry-dlq.md) | Topologia de retry e DLQ no RabbitMQ | Mateus | Aceito; implementado |
 | [0008](../adr/0008-refresh-materialized-views.md) | Atualização das Materialized Views (refresh concorrente periódico) | João Victor | Aceito; implementado na Agregação |
-| [0009](../adr/0009-banco-compartilhado-dono-unico.md) | Banco compartilhado com tabelas de dono único | João Victor | Aceito; implementado em Alertas e Agregação, leitura das views pela Consulta pendente |
-| [0010](../adr/0010-fonte-dados-grafana.md) | Fonte de dados do Grafana | Gleice | Aceito; PostgreSQL como fallback temporário |
+| [0009](../adr/0009-banco-compartilhado-dono-unico.md) | Banco compartilhado com tabelas de dono único | João Victor | Aceito; implementado em Alertas, Agregação e Consulta |
+| [0010](../adr/0010-fonte-dados-grafana.md) | Fonte de dados do Grafana | Gleice | Aceito; vigilância pelo Kong/Consulta |
 | [0011](../adr/0011-observabilidade-prometheus-grafana.md) | Observabilidade com Prometheus e Grafana | Gleice | Aceito; implementado parcialmente |
 
-<!-- TODO: quando os ADRs forem finalizados, conferir esta tabela com docs/adr/README.md (na data desta versão o índice ainda listava o 0010 e o 0011 como "Proposto", enquanto os arquivos dizem "Aceito"). -->
 
 ## 7. Testes
 
@@ -206,10 +204,10 @@ Cada decisão está em um arquivo próprio em [`docs/adr/`](../adr/), com contex
 
 | Tipo | Ferramenta | Onde roda | Situação |
 |---|---|---|---|
-| Unitário | pytest, com implementações falsas das dependências | CI, um job por componente | Ingestão (57), Alertas (43), Consulta (17), simulador (25), Agregação (47) e gerador de tokens <!-- TODO: confirmar a contagem de testes unitários do gerador de tokens com `pytest -q` --> |
+| Unitário | pytest, com implementações falsas das dependências | CI, um job por componente | Ingestão (59, incluindo 2 pulados), Alertas (43), Consulta (21), simulador (25), Agregação (47) e gerador de tokens (20) |
 | Integração | pytest + httpx + pika + psycopg | CI (modos direto e Gateway) e local | T4, T5, T8 e T9 |
 | Carga | k6 0.54.0 em container, na rede do Compose | Local, máquina registrada em cada saída | T1, T6, T7, T10 |
-| Resiliência | script Python ([`tests/resilience/t3_zero_perda.py`](../../tests/resilience/t3_zero_perda.py)) | Local | T3; T11 a executar |
+| Resiliência | scripts Python em `tests/resilience/` | Local | T3 e T11 executados; resultados registrados |
 
 Os comandos de cada teste estão em [`tests/README.md`](../../tests/README.md). O plano está em [`docs/testes/plano.md`](../testes/plano.md) e o registro dos resultados em [`docs/testes/resultados.md`](../testes/resultados.md).
 
@@ -217,19 +215,19 @@ Os comandos de cada teste estão em [`tests/README.md`](../../tests/README.md). 
 
 | # | Critério | Meta | Responsável | Situação | Resultado e evidência |
 |---|---|---|---|---|---|
-| T1 | Vazão de ingestão | ≥ 500 notif/s com p95 < 200 ms | Ana Clara | **A executar (oficial)** | Só há a prévia de 20/11, não oficial (fila sem consumidor, k6 na mesma máquina): 1 processo ~270/s com p95 de 5,0 s; 4 processos ~464/s com p95 de 1,4 s. Nenhuma das duas atingiu a meta <!-- TODO: T1 oficial (Ana Clara): taxa no patamar, p95, % de 202, máquina, commit e link para docs/testes/dados/t1-ingestao.json --> |
+| T1 | Vazão de ingestão | ≥ 500 notif/s com p95 < 200 ms | Ana Clara | **Não aprovado** | Na repetição isolada após drenar as filas: 56.924 aceitas/120 s (474,37/s), p95 868,08 ms e 99,765% checks; 134 timeouts de confirmação RabbitMQ na janela. A tentativa anterior havia chegado a 497,43 req/s e p95 165,92 ms, também abaixo da vazão mínima ([`t1-isolado-apos-drenagem.txt`](../testes/dados/t1-isolado-apos-drenagem.txt), [`t1-ingestao-4-workers-sem-access-log.txt`](../testes/dados/t1-ingestao-4-workers-sem-access-log.txt)) |
 | T2 | Atraso fim a fim | p95 ≤ 10 s | João Victor | **Aprovado** | Durante a carga do T1 (k6, patamar de 500/s), 120018 casos: p50 2,80 s, **p95 5,74 s**, p99 8,21 s, 100% ≤ 10 s no histograma `atraso_fim_a_fim_segundos`; no SQL, p95 5,60 s e máximo 9,85 s. GitHub Actions, 4 vCPU ([`t2-atraso-fim-a-fim.txt`](../testes/dados/t2-atraso-fim-a-fim.txt)) |
-| T3 | Zero perda | Contagem gravada = total aceito | Mateus | **Aprovado para os Alertas**; Agregação a executar | Alertas parado 60 s a 100/s por 120 s: 12000 aceitas, 5478 retidas no pico, 12000 gravadas, 0 perdidas. RabbitMQ parado 30 s: 8492 aceitas (3508 receberam `503` durante a queda), 8492 gravadas, 0 perdidas. Modo direto, sem o Gateway ([`t3-zero-perda-alertas.txt`](../testes/dados/t3-zero-perda-alertas.txt), [`t3-zero-perda-broker.txt`](../testes/dados/t3-zero-perda-broker.txt)) <!-- TODO: T3 com --consumidor aggregation (conferência em casos) --> |
+| T3 | Zero perda | Contagem gravada = total aceito | Mateus | **Aprovado — Alertas e Agregação** | Alertas: 12000 aceitas, 4979 retidas no pico, 12000 gravadas em `alertas_processadas`, 0 perdidas. Agregação: 12000 aceitas, 5466 retidas no pico, 12000 gravadas em `casos`, 0 perdidas ([`t3-zero-perda-alertas-atual.txt`](../testes/dados/t3-zero-perda-alertas-atual.txt), [`t3-zero-perda-agregacao.txt`](../testes/dados/t3-zero-perda-agregacao.txt)) |
 | T4 | Idempotência | Reenvio não duplica | Ana Clara | **Aprovado** | Broker: `test_t4_reenvio_nao_gera_novo_evento` ([`t5-t9-integracao.txt`](../testes/dados/t5-t9-integracao.txt)). Banco: `test_t4_caso_contado_uma_unica_vez_no_banco` passou nos modos direto e Gateway com a Agregação no ar, e o CI agora reprova se ele for pulado ([`t4-t5-agregacao-integracao.txt`](../testes/dados/t4-t5-agregacao-integracao.txt)) |
 | T5 | Inválidas na DLQ | 100% na DLQ | Mateus | **Aprovado** | JSON malformado, evento fora do contrato e município `9999999` terminaram em `alertas.dlq` ([`t5-t9-integracao.txt`](../testes/dados/t5-t9-integracao.txt)) e em `agregacao.dlq` com o `x-motivo` certo, nos modos direto e Gateway ([`t4-t5-agregacao-integracao.txt`](../testes/dados/t4-t5-agregacao-integracao.txt)) |
 | T6 | Isolamento por unidade | Abusiva recebe 429; demais mantêm p95 | Icaro | **Aprovado** | 60 s pelo Kong (Intel i5-10300H, 05/12): abusiva a 200 req/s recebeu 10794 × `429` e 1207 × `202` (~20/s, o limite); normais (245/s) com 0% de `429` e 100% de `202`. p95 das normais: 6,46 ms sem a abusiva e 16,79 ms com ela, ambos bem abaixo de 200 ms ([`t6-linha-de-base.txt`](../testes/dados/t6-linha-de-base.txt), [`t6-isolamento.txt`](../testes/dados/t6-isolamento.txt), [`t6-kong-metrics-429.txt`](../testes/dados/t6-kong-metrics-429.txt)) |
-| T7 | Leitura do painel | p95 < 100 ms sob carga | Gleice | **Pendente** | A execução de 08/12 devolveu 201/201 respostas `503` porque a tabela `casos` não existia; a meta não foi avaliada ([`t7-leitura.txt`](../testes/dados/t7-leitura.txt)) <!-- TODO: T7 com a Agregação no ar, de preferência junto com o T1 --> |
+| T7 | Leitura do painel | 100 req/s e p95 < 100 ms | Gleice | **Aprovado isoladamente; não aprovado com T1** | Via Kong isolado após a carga conjunta: 5989 requisições/60 s, 99,81 req/s, p95 8,45 ms, 100% checks e 12 descartadas. Na nova execução simultânea com T1: 65,02 req/s reportados, p95 9,28 s, 37 falhas e 1498 descartadas; não atingiu a meta ([`t7-isolado-apos-concorrencia.txt`](../testes/dados/t7-isolado-apos-concorrencia.txt), [`t1-t7-concorrente-otimizado-t7.txt`](../testes/dados/t1-t7-concorrente-otimizado-t7.txt)) |
 | T8 | Autenticação | Sem token ou token inválido → 401 | Icaro | **Aprovado** | 9 casos pelo Gateway: sem `Authorization`, JWT na query string, Bearer malformado, outro segredo, expirado e consumer inexistente → `401`; token de unidade → aceito; token do painel → `403`; cabeçalho de consumer falsificado sobrescrito ([`t8-autenticacao.txt`](../testes/dados/t8-autenticacao.txt), repetido em [`t5-t9-integracao.txt`](../testes/dados/t5-t9-integracao.txt)) |
 | T9 | Alerta de surto | Alerta único ao atingir o limiar | Mateus | **Aprovado** | Integração: alerta único no limiar e nenhum abaixo dele. Simulador, cenário `surto` pelo Gateway (600 envios): 1 alerta (dengue, Mangabeira, 2026-49, total 50 = limiar), embora a região tenha chegado a 291 casos ([`t9-surto-simulador.txt`](../testes/dados/t9-surto-simulador.txt)) |
-| T10 | Cache-aside | 2ª chamada `HIT`; sem Redis ainda `200` | Gleice | **Aprovado** | 10 s: 3418 iterações, 100% dos checks (segunda resposta `HIT`), p95 de 2,05 ms. Com o Redis parado a consulta seguiu `200` pelo PostgreSQL ([`t10-cache-aside.txt`](../testes/dados/t10-cache-aside.txt), [`resultados.md`](../testes/resultados.md)) |
+| T10 | Cache-aside | 2ª chamada `HIT`; sem Redis ainda `200` | Gleice | **Aprovado** | 10 s: 4217 iterações, 12651/12651 checks, p95 de 1,54 ms e zero falhas HTTP. Com Redis parado, a consulta respondeu `200` com `X-Cache: MISS` pelo PostgreSQL ([`t10-cache-aside-atual.txt`](../testes/dados/t10-cache-aside-atual.txt), [`t10-fallback-redis-atual.txt`](../testes/dados/t10-fallback-redis-atual.txt), [`resultados.md`](../testes/resultados.md)) |
 | T11 | Retry transitório | Processada após o PostgreSQL voltar, sem ir à DLQ | João Victor | **Aprovado** | PostgreSQL parado ~10 s durante o envio de 300 notificações: 300 aceitas e 300 gravadas em `casos`, 100 passagens pela fila de retry, `agregacao.dlq` 0 → 0. Os Alertas, no mesmo banco, também gravaram as 300 sem DLQ ([`t11-retry-transitorio.txt`](../testes/dados/t11-retry-transitorio.txt)) |
 
-Resumo: dos onze critérios, **T2, T4, T5, T6, T8, T9, T10 e T11 estão aprovados**, **T3 está aprovado para os Alertas** (a execução com `--consumidor aggregation` não foi feita) e **T1 oficial e T7 ainda não têm resultado**. A execução do T2 (GitHub Actions, 4 vCPU) mostrou de novo o T1 abaixo da meta com um processo na Ingestão: p95 de 758 ms no patamar ([`t2-carga-k6.json`](../testes/dados/t2-carga-k6.json)). <!-- TODO: atualizar com o T1 oficial e o T7 -->
+Resumo: dos onze critérios, **T2, T4, T5, T6, T8, T9, T10 e T11 estão aprovados** e **T3 está aprovado para os Alertas e para a Agregação**. **T7 está aprovado isoladamente pelo Gateway, mas não em carga conjunta com T1**. **T1 não atingiu a meta**, mesmo sem T7: a última execução aceitou 474,37 notificações/s no patamar e teve p95 de 868,08 ms.
 
 ### 7.3 Ambiente das medições
 
@@ -240,11 +238,13 @@ As medições rodaram em máquinas diferentes, sempre com o gerador de carga na 
 - **Prometheus** ([`infra/prometheus/prometheus.yml`](../../infra/prometheus/prometheus.yml)) coleta a cada 15 s: `ingestion:8000`, `aggregation:8000`, `alerts:8000`, `query:8000`, `rabbitmq:15692` e `kong:8100` ([ADR 0011](../adr/0011-observabilidade-prometheus-grafana.md)).
 - **Grafana** ([`infra/grafana/provisioning/`](../../infra/grafana/provisioning/)), com datasources e painéis provisionados por arquivo:
   - **Técnico** (Prometheus): vazão da Ingestão, p95 HTTP por rota, mensagens por fila, mensagens nas DLQs, eventos enviados às DLQs por motivo, cache da Consulta, respostas `429` no Kong e p95 do atraso fim a fim;
-  - **Vigilância** (PostgreSQL, fallback do ADR 0010): casos por semana, ranking de bairros e alertas disparados.
+  - **Vigilância** (Infinity → Kong → Consulta; PostgreSQL provisionado como fallback): casos por semana, ranking de bairros e alertas disparados.
 - **Logs** em JSON em todos os serviços, com o `notificacao_id`, o que permite seguir um evento da Ingestão até a Agregação e os Alertas.
 - **Prontidão:** `/ready` de cada serviço verifica as dependências; o da Agregação também informa o momento do último refresh bem-sucedido.
 
-<!-- TODO: incluir capturas do Grafana (painéis Técnico e Vigilância) durante o T1/T2 e a demo do surto. -->
+As capturas dos painéis Técnico e Vigilância validados estão versionadas em
+[`docs/testes/dados/`](../testes/dados/). Elas registram a configuração e os
+dados exibidos durante a validação, não uma execução de surto.
 
 ## 9. Segurança
 
@@ -307,13 +307,12 @@ O histórico de commits de cada integrante está no repositório. <!-- TODO: con
 Verificados no código na data desta versão:
 
 1. **Resolvido: a Consulta lê as Materialized Views.** `casos_semanais` e `ranking`, em [`services/query/app/repositorio.py`](../../services/query/app/repositorio.py), passaram a ler `mv_casos_bairro_semana`; a tabela `casos` fica só para o lado de escrita.
-2. **O painel "Vigilância" do Grafana lê o PostgreSQL direto, e não a Consulta pelo Gateway.** As consultas do painel passaram a usar as views (`mv_casos_municipio_semana` e `mv_casos_bairro_semana`), mas o datasource continua sendo o PostgreSQL. O ADR 0010 trata isso como fallback temporário, e a justificativa dele (falta da rota da Consulta no Kong) já não vale: a rota existe e respondeu `200` na verificação registrada em `resultados.md`. O plugin Infinity é instalado, mas nenhum datasource Infinity é provisionado. <!-- TODO: decidir entre provisionar o Infinity pelo Kong ou manter o PostgreSQL; atualizar o ADR 0010 -->
-3. **O painel "Eventos enviados às DLQs"** usa a legenda `alertas: {{motivo}}` para `alertasus_eventos_dlq_total`, mas a Agregação exporta a mesma métrica; sem agrupar por `job`, as duas séries se somam sob o rótulo "alertas".
+2. **O painel "Vigilância" usa Infinity pelo Kong.** Os painéis consultam `GET /api/v1/casos/semanal`, `GET /api/v1/casos/ranking` e `GET /api/v1/alertas` com o consumer `painel`; a integração foi validada pela API do Grafana e visualmente no navegador. O datasource PostgreSQL permanece provisionado como diagnóstico/fallback, não como fonte principal do painel. O ADR 0010 registra a decisão.
+3. **Resolvido: o painel de DLQs distingue Agregação e Alertas.** A consulta PromQL agrupa por `job` e `motivo`, pois os dois serviços exportam `alertasus_eventos_dlq_total`.
 4. **Esquema SQL na partida de cada serviço, e não em `infra/postgres/init/`.** O plano previa scripts montados em `docker-entrypoint-initdb.d`; a implementação aplica o `esquema.sql` de cada serviço na partida, de forma idempotente. Isso mantém o dono de cada tabela junto do código que a usa (ADR 0009), mas significa que a tabela `casos` só existe depois de a Agregação subir uma vez.
-5. **A Ingestão roda com um único processo** (`uvicorn` sem `--workers` no [`Dockerfile`](../../services/ingestion/Dockerfile)). Na prévia do T1, um processo ficou em ~270/s; o experimento com 4 processos chegou a ~464/s. A tarefa de rodar vários processos com métricas em modo multiprocesso ainda não está no código. <!-- TODO: confirmar com a Ana Clara se o T1 oficial roda com 1 ou N processos e registrar -->
-6. **O job de integração do CI não sobe a Consulta.** A Agregação entrou no `up` do job, e o CI passou a reprovar se o T4 no banco ou o T5 da Agregação forem pulados. A Consulta ainda fica de fora, então o T10 não roda no CI. <!-- TODO: incluir query no job de integração (Frente 4/5) -->
-7. **Documentos ainda desatualizados em relação ao código:** o README, o [`docs/stack.md`](../stack.md) e o [C4 nível 2](../c4/nivel-2-containers.md) ainda descrevem Agregação e Consulta como esqueletos e Grafana/Prometheus como planejados; o [`docs/trade-offs.md`](../trade-offs.md) ainda marca as linhas dos ADRs 0008, 0009 e 0010 como "(proposta)"; o índice [`docs/adr/README.md`](../adr/README.md) ainda marca os ADRs 0010 e 0011 como "Proposto", enquanto os arquivos dizem "Aceito". <!-- TODO: conferir depois das atualizações finais das frentes -->
-8. **Credencial padrão do Grafana:** `GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD` não estão no `.env.example`, então o Compose usa `admin`/`admin` e a porta 3000 é publicada no host.
+5. **A Ingestão roda com quatro processos Uvicorn**, sem access log por requisição, e usa diretório multiprocesso do `prometheus-client`, permitindo somar as métricas dos workers. As duas últimas execuções T1 não atingiram a meta. Na repetição isolada, 56.924 notificações foram aceitas em 120 s (474,37/s), p95 868,08 ms; houve 134 timeouts de confirmação RabbitMQ e aumento de filas. Não se deve remover publisher confirms nem aumentar o timeout como substituto para reduzir a latência.
+6. **O job de integração do CI sobe a Consulta** nos modos direto e pelo Gateway e adiciona testes HTTP de integração.
+7. **Credenciais do Grafana:** Compose agora exige `GRAFANA_ADMIN_USER` e `GRAFANA_ADMIN_PASSWORD` do `.env`; a porta é limitada a `127.0.0.1`.
 
 ### 13.2 Limitações de projeto (aceitas e registradas)
 
@@ -328,11 +327,10 @@ Verificados no código na data desta versão:
 
 ### 13.3 Próximos passos
 
-1. Executar T1 oficial, T2, T7 e T11, e repetir T3, T4 e T5 com a Agregação; registrar em `docs/testes/resultados.md`.
-2. Fazer a Consulta e o painel "Vigilância" lerem as Materialized Views (itens 1 e 2 acima).
-3. Incluir Agregação e Consulta no job de integração do CI.
-4. Atualizar C4, `stack.md`, README, índice de ADRs e `trade-offs.md` com o estado final.
-5. Fora do escopo desta entrega: backoff exponencial com várias filas de retry, réplicas do broker e do banco, rate limiting com política `redis` para o Kong replicado e reprocessamento assistido da DLQ.
+1. Isolar e corrigir a latência de confirmação RabbitMQ sob carga; a última execução T1 isolada registrou 134 timeouts, 474,37 notificações aceitas/s e p95 de 868,08 ms. Reexecutar T1 e T7 simultâneos somente após reduzir a latência e confirmar a drenagem das filas.
+2. Se a entrega exigir evidência visual durante a carga/surto, capturar os dashboards nesse cenário; as capturas existentes registram a validação visual, não a execução de um surto.
+3. Confirmar a entrega/tag final e verificar os commits atribuídos aos cinco integrantes.
+3. Fora do escopo desta entrega: backoff exponencial com várias filas de retry, réplicas do broker e do banco, rate limiting com política `redis` para o Kong replicado e reprocessamento assistido da DLQ.
 
 ## 14. Ferramentas de IA utilizadas
 

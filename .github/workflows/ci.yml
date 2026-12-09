@@ -84,10 +84,14 @@ jobs:
           done
 
       - name: Gerar kong.yml e tokens
-        run: python scripts/gerar_tokens.py
+        run: |
+          python scripts/gerar_tokens.py
+          TOKEN_PAINEL=$(python -c "import json; print(json.load(open('gateway/tokens.json'))['painel'])")
+          sed -i "s|^GRAFANA_QUERY_TOKEN=.*|GRAFANA_QUERY_TOKEN=$TOKEN_PAINEL|" .env
+          echo "::add-mask::$TOKEN_PAINEL"
 
       - name: Subir o ambiente
-        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait rabbitmq redis postgres ingestion aggregation alerts kong
+        run: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait rabbitmq redis postgres ingestion aggregation alerts query kong
 
       - name: Instalar dependências dos testes
         run: pip install -r tests/integration/requirements.txt
@@ -96,6 +100,7 @@ jobs:
         run: |
           set -a; . ./.env; set +a
           export INGESTAO_URL=http://localhost:8001
+          export QUERY_URL=http://localhost:8004
           export RABBITMQ_URL="amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@localhost:5672/"
           export DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}"
           saida="$RUNNER_TEMP/pytest-direto.txt"
@@ -113,6 +118,9 @@ jobs:
           export INGESTAO_URL=http://localhost:8000
           export INGESTAO_PRONTIDAO_URL=http://localhost:8001/ready
           export GATEWAY_URL=http://localhost:8000
+          export QUERY_URL=http://localhost:8000
+          export TOKEN_PAINEL=$(python -c "import json; print(json.load(open('gateway/tokens.json'))['painel'])")
+          echo "::add-mask::$TOKEN_PAINEL"
           export TOKENS_ARQUIVO="$PWD/gateway/tokens.json"
           TOKEN_UNIDADE=$(python -c "import json; print(json.load(open('gateway/tokens.json'))['unidade-010'])")
           export TOKEN_UNIDADE

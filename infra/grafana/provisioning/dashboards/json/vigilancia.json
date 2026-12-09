@@ -5,34 +5,117 @@
   "panels": [
     {
       "title": "Casos por semana",
-      "type": "timeseries",
+      "type": "barchart",
       "gridPos": {"h": 8, "w": 16, "x": 0, "y": 0},
-      "datasource": {"type": "postgres", "uid": "PostgreSQL"},
+      "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "Consulta"},
       "targets": [{
+        "columns": [
+          {"selector": "semana", "text": "Semana", "type": "string"},
+          {"selector": "total", "text": "Casos", "type": "number"}
+        ],
         "refId": "A",
-        "rawSql": "SELECT replace(semana, '-', '')::text AS time, sum(total)::int AS cases FROM mv_casos_municipio_semana GROUP BY semana ORDER BY semana",
-        "format": "time_series"
+        "type": "json",
+        "source": "url",
+        "url": "http://kong:8000/api/v1/casos/semanal?agravo=dengue&municipio=2507507",
+        "parser": "backend",
+        "root_selector": "$",
+        "url_options": {
+          "body_content_type": "",
+          "body_form": [],
+          "body_graphql_query": "",
+          "body_graphql_variables": "",
+          "body_type": "",
+          "data": "",
+          "headers": [],
+          "method": "GET",
+          "params": []
+        },
+        "format": "table"
+      }],
+      "options": {
+        "orientation": "vertical",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {"mode": "single", "sort": "none"}
+      },
+      "transformations": [{
+        "id": "groupBy",
+        "options": {
+          "fields": {
+            "Semana": {"aggregations": [], "operation": "groupby"},
+            "Casos": {"aggregations": ["sum"], "operation": "aggregate"}
+          }
+        }
       }]
     },
     {
       "title": "Ranking de bairros",
       "type": "barchart",
       "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0},
-      "datasource": {"type": "postgres", "uid": "PostgreSQL"},
+      "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "Consulta"},
       "targets": [{
+        "columns": [
+          {"selector": "bairro", "text": "Bairro", "type": "string"},
+          {"selector": "total", "text": "Casos", "type": "number"}
+        ],
         "refId": "A",
-        "rawSql": "SELECT bairro AS metric, sum(total)::int AS value FROM mv_casos_bairro_semana GROUP BY bairro ORDER BY value DESC LIMIT 10",
+        "type": "json",
+        "source": "url",
+        "url": "http://kong:8000/api/v1/casos/ranking?agravo=dengue&municipio=2507507",
+        "parser": "backend",
+        "root_selector": "$",
+        "url_options": {
+          "body_content_type": "",
+          "body_form": [],
+          "body_graphql_query": "",
+          "body_graphql_variables": "",
+          "body_type": "",
+          "data": "",
+          "headers": [],
+          "method": "GET",
+          "params": []
+        },
         "format": "table"
-      }]
+      }],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {"mode": "single", "sort": "none"}
+      }
     },
     {
       "title": "Alertas disparados",
       "type": "table",
       "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
-      "datasource": {"type": "postgres", "uid": "PostgreSQL"},
+      "datasource": {"type": "yesoreyeram-infinity-datasource", "uid": "Consulta"},
       "targets": [{
+        "columns": [
+          {"selector": "disparado_em", "text": "Data", "type": "time"},
+          {"selector": "agravo", "text": "Agravo", "type": "string"},
+          {"selector": "municipio_ibge", "text": "Município", "type": "string"},
+          {"selector": "bairro", "text": "Bairro", "type": "string"},
+          {"selector": "semana", "text": "Semana", "type": "string"},
+          {"selector": "total_no_disparo", "text": "Casos", "type": "number"},
+          {"selector": "limiar", "text": "Limiar", "type": "number"}
+        ],
         "refId": "A",
-        "rawSql": "SELECT disparado_em AS \"Data\", agravo, municipio_ibge, bairro, semana, total_no_disparo, limiar FROM alertas ORDER BY disparado_em DESC LIMIT 100",
+        "type": "json",
+        "source": "url",
+        "url": "http://kong:8000/api/v1/alertas?agravo=dengue&municipio=2507507",
+        "parser": "backend",
+        "root_selector": "$",
+        "url_options": {
+          "body_content_type": "",
+          "body_form": [],
+          "body_graphql_query": "",
+          "body_graphql_variables": "",
+          "body_type": "",
+          "data": "",
+          "headers": [],
+          "method": "GET",
+          "params": []
+        },
         "format": "table"
       }]
     }

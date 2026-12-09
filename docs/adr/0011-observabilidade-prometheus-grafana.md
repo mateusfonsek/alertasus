@@ -1,6 +1,7 @@
 # ADR 0011 — Observabilidade com Prometheus e Grafana
 
-- **Status:** Aceito; implementado parcialmente enquanto métricas da Agregação dependem da Frente 3.
+- **Status:** Aceito; implementado. Os painéis podem mostrar menos dados temporariamente
+  quando uma fonte ainda não publicou amostras.
 - **Data:** 2026-12-08
 - **Decisão responsável:** Gleice Heloise
 

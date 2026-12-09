@@ -2,13 +2,16 @@
 
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from time import perf_counter
-from typing import Annotated
+from typing import Annotated, Literal
 
+import psycopg
 from fastapi import FastAPI, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from psycopg_pool import PoolTimeout
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
@@ -19,7 +22,27 @@ from app.metricas import CACHE, REQUISICOES_SEGUNDOS
 from app.repositorio import RepositorioConsulta
 
 log = logging.getLogger("alertasus.query")
-SEMANA_PATTERN = r"^\d{4}-\d{2}$"
+SEMANA_PATTERN = r"^\d{4}-(?:0[1-9]|[1-4]\d|5[0-3])$"
+AgravoFiltro = Literal["dengue", "chikungunya", "sindrome_gripal"]
+
+
+def _inicio_ano_epidemiologico(ano: int) -> date:
+    quatro_de_janeiro = date(ano, 1, 4)
+    dias_desde_domingo = (quatro_de_janeiro.weekday() + 1) % 7
+    return quatro_de_janeiro - timedelta(days=dias_desde_domingo)
+
+
+def _semana_epidemiologica_valida(valor: str) -> bool:
+    try:
+        ano, semana = (int(parte) for parte in valor.split("-"))
+        if not 1 <= ano < 9999:
+            return False
+        semanas_no_ano = (
+            _inicio_ano_epidemiologico(ano + 1) - _inicio_ano_epidemiologico(ano)
+        ).days // 7
+    except (ValueError, OverflowError):
+        return False
+    return 1 <= semana <= semanas_no_ano
 
 
 def create_app(config: Config | None = None, repositorio=None, cache=None) -> FastAPI:
@@ -107,7 +130,7 @@ def create_app(config: Config | None = None, repositorio=None, cache=None) -> Fa
 
         try:
             valor = await metodo(**parametros)
-        except Exception as erro:
+        except (psycopg.Error, PoolTimeout, OSError) as erro:
             log.error(
                 "falha ao consultar PostgreSQL",
                 extra={"contexto": {"rota": rota, "erro": str(erro)}},
@@ -117,6 +140,7 @@ def create_app(config: Config | None = None, repositorio=None, cache=None) -> Fa
                 content={"detail": "Dados temporariamente indisponíveis"},
             )
 
+        valor = jsonable_encoder(valor)
         if cache_obj is not None:
             try:
                 await cache_obj.salvar(rota, parametros, valor)
@@ -134,12 +158,20 @@ def create_app(config: Config | None = None, repositorio=None, cache=None) -> Fa
     @app.get("/api/v1/casos/semanal")
     async def casos_semanais(
         request: Request,
-        agravo: Annotated[str | None, Query(max_length=30)] = None,
+        agravo: AgravoFiltro | None = None,
         municipio: Annotated[str | None, Query(pattern=r"^\d{7}$")] = None,
         bairro: Annotated[str | None, Query(max_length=100)] = None,
         se_de: Annotated[str | None, Query(pattern=SEMANA_PATTERN)] = None,
         se_ate: Annotated[str | None, Query(pattern=SEMANA_PATTERN)] = None,
     ):
+        if any(
+            semana and not _semana_epidemiologica_valida(semana)
+            for semana in (se_de, se_ate)
+        ):
+            return JSONResponse(
+                status_code=422,
+                content={"detail": "semana deve ser válida no calendário epidemiológico"},
+            )
         if se_de and se_ate and se_de > se_ate:
             return JSONResponse(
                 status_code=422,
@@ -162,10 +194,15 @@ def create_app(config: Config | None = None, repositorio=None, cache=None) -> Fa
     @app.get("/api/v1/casos/ranking")
     async def ranking(
         request: Request,
-        agravo: Annotated[str | None, Query(max_length=30)] = None,
+        agravo: AgravoFiltro | None = None,
         municipio: Annotated[str | None, Query(pattern=r"^\d{7}$")] = None,
         semana: Annotated[str | None, Query(pattern=SEMANA_PATTERN)] = None,
     ):
+        if semana and not _semana_epidemiologica_valida(semana):
+            return JSONResponse(
+                status_code=422,
+                content={"detail": "semana deve ser válida no calendário epidemiológico"},
+            )
         parametros = {"agravo": agravo, "municipio": municipio, "semana": semana}
         return await consultar(
             request,
@@ -177,7 +214,7 @@ def create_app(config: Config | None = None, repositorio=None, cache=None) -> Fa
     @app.get("/api/v1/alertas")
     async def alertas(
         request: Request,
-        agravo: Annotated[str | None, Query(max_length=30)] = None,
+        agravo: AgravoFiltro | None = None,
         municipio: Annotated[str | None, Query(pattern=r"^\d{7}$")] = None,
         desde: Annotated[str | None, Query()] = None,
     ):

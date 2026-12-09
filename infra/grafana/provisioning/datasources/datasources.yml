@@ -22,3 +22,16 @@ datasources:
     secureJsonData:
       password: ${POSTGRES_PASSWORD}
     editable: false
+
+  - name: Consulta
+    uid: Consulta
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    url: http://kong:8000
+    jsonData:
+      allowedHosts:
+        - http://kong:8000
+      httpHeaderName1: Authorization
+    secureJsonData:
+      httpHeaderValue1: Bearer ${GRAFANA_QUERY_TOKEN}
+    editable: false

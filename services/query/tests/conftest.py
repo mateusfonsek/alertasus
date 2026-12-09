@@ -1,5 +1,7 @@
 """Implementações falsas para os testes unitários da Consulta."""
 
+from datetime import datetime, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 from redis.exceptions import RedisError
@@ -32,7 +34,7 @@ class RepositorioFalso:
                 "semana": "2026-48",
                 "total_no_disparo": 50,
                 "limiar": 50,
-                "disparado_em": "2026-12-01T12:00:00+00:00",
+                "disparado_em": datetime(2026, 12, 1, 12, tzinfo=timezone.utc),
             }
         ]
 

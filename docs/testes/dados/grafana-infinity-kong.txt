@@ -1,0 +1,23 @@
+Integração Grafana → Infinity → Kong → Serviço de Consulta
+Data: 2026-12-08
+
+Compose:
+- Serviço query recriado com o código atual; serviço grafana atualizado.
+- Grafana: 11.6.11.
+- Plugin: yesoreyeram-infinity-datasource 4.1.8.
+- Datasource Consulta provisionado com UID Consulta.
+- JWT do consumer painel fornecido apenas em variável de ambiente local;
+  nenhum token foi gravado no repositório.
+
+Dashboard Vigilância provisionado com 3 painéis. Consultas executadas pelo
+endpoint /api/ds/query do Grafana, usando o datasource Consulta:
+- Casos por semana: sucesso, 1 data frame.
+- Ranking de bairros: sucesso, 1 data frame.
+- Alertas disparados: sucesso, 1 data frame.
+- Validação visual em navegador: os 3 painéis renderizaram sem "No data in
+  response". O painel semanal agrupa por semana e soma os bairros; a semana
+  2026-49 exibiu 4514 casos no momento da captura.
+
+Validação Prometheus:
+- promtool check config /etc/prometheus/prometheus.yml
+- SUCCESS: configuração Prometheus válida.
