@@ -1,6 +1,6 @@
 ### ADR 0001 — Microsserviços com CQRS
 
-**Status:** Aceito — arquitetura-base do Projeto 02, em implementação no Projeto 03.
+**Status:** Aceito — arquitetura-base do Projeto 02, implementada no Projeto 03.
 
 **Contexto e problema:** O AlertaSUS recebe notificações de várias unidades de saúde e precisa continuar aceitando novos eventos mesmo quando há um pico de volume. Ao mesmo tempo, a equipe de vigilância precisa consultar agregações e alertas com baixa latência. Se o mesmo componente recebesse, validasse, processasse, agregasse e consultasse todos os dados de forma síncrona, uma carga elevada de escrita poderia degradar o painel e dificultar a evolução independente das funcionalidades.
 
