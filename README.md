@@ -86,7 +86,7 @@ São cinco padrões da Seção 5 do enunciado, cobrindo quatro áreas. O mínimo
 | Infra e CI | Docker Compose e GitHub Actions | Em uso |
 | Testes de carga e resiliência | k6 e Python | Scripts T1 e T6 em `tests/load/`; T3 (zero perda) em `tests/resilience/` |
 
-Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.md).
+Versões, justificativas e a situação de cada item da arquitetura estão em [docs/stack.md](docs/stack.md).
 
 ## Critérios de sucesso e plano de testes
 
@@ -106,7 +106,7 @@ Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.
 |---|---|---|---|
 | Projeto 01 | Grupo, tema, proposta escrita e repositório com README inicial | 09/10/2026 | Entregue |
 | Projeto 02 | C4 (níveis 1 e 2), ADRs iniciais, stack, padrões, Docker Compose + CI, divisão de tarefas | 06/11/2026 | Entregue |
-| Projeto 03 | Código funcional com testes, documentação final, resultados de testes, apresentação | 11/12/2026 | Em andamento |
+| Projeto 03 | Código funcional com testes, documentação final, resultados de testes, apresentação | 11/12/2026 | Entregue |
 
 ## Documentação
 
@@ -115,7 +115,7 @@ Versões, justificativas e itens pendentes estão em [docs/stack.md](docs/stack.
 | [`docs/entrega-3/entrega-3.md`](docs/entrega-3/entrega-3.md) | Documento consolidado do Projeto 03: arquitetura implementada, os cinco padrões e como são demonstrados, ADRs, testes T1–T11, observabilidade, segurança, divisão do trabalho e limitações |
 | [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md) | Documento consolidado do Projeto 02: C4, ADRs, stack, padrões, setup, divisão de responsabilidades e uso de IA |
 | [`docs/c4/`](docs/c4/) | Diagramas C4 níveis 1 (contexto) e 2 (containers) |
-| [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e itens pendentes |
+| [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e situação de cada item da arquitetura |
 | [`docs/adr/`](docs/adr/) | ADRs em arquivos individuais (0001 a 0007) |
 | [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas dos testes T3 (zero perda), T6 (isolamento), T8 (autenticação) e T9 (alerta de surto) |
 | [`docs/contratos/`](docs/contratos/) | Contrato da notificação: API de envio, evento no RabbitMQ e obrigações dos consumidores |
@@ -290,7 +290,7 @@ alertasus/
     ├── contratos/               # contrato da notificação e esquemas JSON
     ├── entrega-2/               # documentação consolidada do Projeto 02
     ├── testes/dados/            # saídas brutas dos testes (T3, T6, T8 e T9)
-    ├── stack.md                 # stack configurado e itens pendentes
+    ├── stack.md                 # stack configurado e situação dos itens
     └── trade-offs.md            # decisões: ganho, custo e quando mudaríamos
 ```
 

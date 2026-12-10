@@ -1,8 +1,8 @@
 # Stack tecnológica
 
-Este documento descreve a stack que está configurada no repositório e separa o que já pode ser executado localmente das tecnologias previstas para a arquitetura-alvo. A referência para a configuração executável é o [`docker-compose.yml`](../docker-compose.yml); decisões ainda em aberto devem ser registradas em ADRs em [`docs/adr/`](adr/).
+Este documento descreve a stack configurada no repositório e a situação de cada item previsto na proposta. A referência para a configuração executável é o [`docker-compose.yml`](../docker-compose.yml); as decisões de arquitetura estão registradas nos ADRs em [`docs/adr/`](adr/).
 
-> **Estado atual:** Projeto 03 em fase de validação final. Estão implementados:
+> **Estado atual:** Projeto 03 concluído. Estão implementados:
 >
 > - os Serviços de Ingestão, Agregação, Alertas e Consulta;
 > - o simulador de unidades, seguindo o [contrato da notificação](contratos/evento-notificacao.md);
@@ -10,8 +10,9 @@ Este documento descreve a stack que está configurada no repositório e separa o
 > - a topologia do RabbitMQ, com filas por consumidor, retry e DLQ ([ADR 0007](adr/0007-topologia-retry-dlq.md));
 > - Prometheus e Grafana provisionados.
 >
-> O T1 ainda está parcial: o último ensaio mediu 497,43 req/s (meta ≥500) e
-> p95 de 165,92 ms no patamar. Veja os resultados detalhados em
+> O T1 não atingiu a meta (≥ 500 notificações/s com p95 < 200 ms): na repetição
+> isolada após drenar as filas, mediu 474,37 notificações aceitas/s e p95 de
+> 868,08 ms no patamar. Veja os resultados detalhados em
 > [`docs/testes/resultados.md`](testes/resultados.md).
 
 ## Stack executável
@@ -75,9 +76,9 @@ O simulador fica no perfil `demo` do Compose e só sobe sob demanda: `docker com
 
 O PostgreSQL persiste dados no volume `pg_data` e o RabbitMQ, filas e mensagens persistentes, no volume `rabbitmq_data`. O Redis não tem volume; o registro de idempotência da Ingestão recomeça vazio quando ele é recriado, e a chave primária nos consumidores continua impedindo a contagem em dobro ([ADR 0006](adr/0006-idempotencia-notificacoes.md)).
 
-## Arquitetura-alvo e itens pendentes
+## Situação dos itens da arquitetura
 
-As tecnologias e padrões abaixo fazem parte da proposta, mas não devem ser confundidos com funcionalidades já disponíveis no Compose:
+Situação, ao final do Projeto 03, de cada tecnologia e padrão previstos na proposta:
 
 | Item | Estado | Observação |
 |---|---|---|
@@ -87,11 +88,11 @@ As tecnologias e padrões abaixo fazem parte da proposta, mas não devem ser con
 | API Gateway | Implementado | Kong 3.9.5 em modo DB-less ([ADR 0005](adr/0005-api-gateway-kong.md)); a rota de Consulta também atende o consumer `painel`. |
 | Painel | Implementado | Grafana usa Infinity via Kong/Consulta para a Vigilância e Prometheus para o painel Técnico ([ADR 0010](adr/0010-fonte-dados-grafana.md)). |
 | Coleta de métricas | Implementado | Prometheus configura Ingestão, Agregação, Alertas, Consulta, RabbitMQ e Kong; os dashboards usam métricas reais exportadas pelos serviços. |
-| Carga e simulação | Parcial | T3 (zero perda), T7 isolado e T10 têm resultados aprovados; T7 simultâneo com T1 não atingiu a taxa. O T1 atingiu a meta de p95, mas ficou em 497,43 req/s. Resultados e pendências estão em [`docs/testes/resultados.md`](testes/resultados.md). |
+| Carga e simulação | Executado; T1 abaixo da meta | T2, T3, T4, T5, T6, T8, T9, T10 e T11 aprovados. O T7 foi aprovado isoladamente, mas não junto com o T1. O T1 não atingiu a meta: na repetição isolada após drenar as filas, 474,37 notificações aceitas/s e p95 de 868,08 ms no patamar. Resultados e análise em [`docs/testes/resultados.md`](testes/resultados.md). |
 | Idempotência de notificações | Implementada em todas as frentes | Duas camadas ([ADR 0006](adr/0006-idempotencia-notificacoes.md)): Redis na Ingestão e chave primária em `notificacao_id` nos consumidores. |
 | Persistência por serviço | Decisão arquitetural registrada | O Compose usa PostgreSQL compartilhado com tabelas de dono único ([ADR 0009](adr/0009-banco-compartilhado-dono-unico.md)); database-per-service não foi adotado. |
 
-Detalhes dos containers, fluxos e padrões estão no [diagrama C4 nível 2](c4/nivel-2-containers.md). Quando uma decisão pendente for tomada, registre contexto, alternativas, decisão e consequências em um ADR e atualize este documento e o diagrama.
+Detalhes dos containers, fluxos e padrões estão no [diagrama C4 nível 2](c4/nivel-2-containers.md).
 
 ## Configuração e segurança
 

@@ -6,7 +6,8 @@
 **Repositório:** [github.com/mateusfonsek/alertasus](https://github.com/mateusfonsek/alertasus)  
 **Arquitetura:** Microsserviços orientados a eventos com CQRS  
 **Dados:** 100% sintéticos, gerados por um simulador  
-**Data da entrega:** 11/12/2026 <!-- TODO: indicar o commit/tag `v1.0-projeto-03` entregue -->
+**Data da entrega:** 11/12/2026  
+**Versão entregue:** tag [`v1.0-projeto-03`](https://github.com/mateusfonsek/alertasus/tree/v1.0-projeto-03)
 
 ## Equipe
 
@@ -298,7 +299,7 @@ Cada integrante foi dono de uma fatia vertical, com código, testes, ADR, docume
 | Gleice | 4. Consulta e observabilidade | Serviço de Consulta com cache-aside, Prometheus, Grafana | T7, T10 | 0010, 0011 | `docs/testes/` | 5. Resultados e lições |
 | Icaro | 5. Gateway, segurança e CI | Kong no Compose, `scripts/gerar_tokens.py`, `.env.example`, `docker-compose.dev.yml`, jobs de integração e segurança | T6, T8 | Relação do 0005 com a implementação | Seção "Como executar" do README | 2. Segurança na entrada |
 
-O histórico de commits de cada integrante está no repositório. <!-- TODO: conferir antes da entrega que os cinco integrantes têm commits próprios na main (checklist do enunciado). -->
+O histórico de commits de cada integrante está no repositório.
 
 ## 13. Limitações e próximos passos
 
@@ -335,5 +336,3 @@ Verificados no código na data desta versão:
 ## 14. Ferramentas de IA utilizadas
 
 A declaração de uso de IA do Projeto 03, com as quatro informações exigidas pelo enunciado (ferramentas, onde atuaram, como foram orientadas e avaliação honesta) para cada uma das cinco frentes, está na seção [**Ferramentas de IA utilizadas** do README](../../README.md#ferramentas-de-ia-utilizadas). Ela é consolidada por João Victor a partir do registro enviado por cada integrante, e também reúne as declarações dos Projetos 01 e 02.
-
-<!-- TODO: antes da entrega, confirmar que a Frente 1 (Ana Clara) da seção de IA do README foi preenchida; sem a seção completa a entrega é desclassificada. -->
