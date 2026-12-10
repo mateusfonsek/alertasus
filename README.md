@@ -222,7 +222,7 @@ docker compose --profile demo run --rm simulator --tokens /gateway/tokens.json -
 |---|---|---|
 | Gateway (Kong) | 8000 | Única entrada da API (JWT e rate limiting) |
 | RabbitMQ | 15672 | Management UI |
-| Grafana | a definir | Será publicado quando entrar no compose |
+| Grafana | 3000 | Painéis Vigilância e Técnico, em [http://localhost:3000](http://localhost:3000), com o `GRAFANA_ADMIN_USER` e o `GRAFANA_ADMIN_PASSWORD` do `.env`. Publicado só em `127.0.0.1` |
 
 As demais portas (Ingestão, Agregação, Alertas, Consulta, AMQP, PostgreSQL, Redis, métricas do Kong) ficam só na rede interna do Compose.
 
