@@ -17,11 +17,19 @@
 | Documento | Conteúdo |
 |---|---|
 | [`services/ingestion/`](../services/ingestion/README.md) | Serviço de Ingestão |
+| [`services/aggregation/`](../services/aggregation/README.md) | Serviço de Agregação: gravação dos casos, refresh das Materialized Views e atraso fim a fim |
 | [`services/alerts/`](../services/alerts/README.md) | Serviço de Alertas: consumidor com retry e DLQ, contagem e limiares |
 | [`infra/rabbitmq/`](../infra/rabbitmq/README.md) | Topologia do RabbitMQ: filas, retry e DLQ |
 | [`simulator/`](../simulator/README.md) | Simulador de unidades de saúde |
-| [`tests/`](../tests/README.md) | Testes de integração e de carga |
-| [`testes/dados/`](testes/dados/) | Saídas brutas dos testes executados: T3 (zero perda), T5 e T9 (Alertas), T6 (isolamento por unidade) e T8 (autenticação pelo Gateway) |
+
+## Testes
+
+| Documento | Conteúdo |
+|---|---|
+| [`testes/plano.md`](testes/plano.md) | Plano de testes: metas, ferramentas e forma de execução de T1 a T11 |
+| [`testes/resultados.md`](testes/resultados.md) | Resultados de T1 a T11 (carga, resiliência e integração), com análise |
+| [`testes/dados/`](testes/dados/) | Saídas brutas de cada execução e capturas dos painéis do Grafana |
+| [`tests/`](../tests/README.md) | Como executar os testes de integração, carga e resiliência |
 
 ## Entregas
 

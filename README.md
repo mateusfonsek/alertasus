@@ -112,15 +112,20 @@ Versões, justificativas e a situação de cada item da arquitetura estão em [d
 
 | Documento | Conteúdo |
 |---|---|
-| [`docs/entrega-3/entrega-3.md`](docs/entrega-3/entrega-3.md) | Documento consolidado do Projeto 03: arquitetura implementada, os cinco padrões e como são demonstrados, ADRs, testes T1–T11, observabilidade, segurança, divisão do trabalho e limitações |
-| [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md) | Documento consolidado do Projeto 02: C4, ADRs, stack, padrões, setup, divisão de responsabilidades e uso de IA |
-| [`docs/c4/`](docs/c4/) | Diagramas C4 níveis 1 (contexto) e 2 (containers) |
-| [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e situação de cada item da arquitetura |
-| [`docs/adr/`](docs/adr/) | ADRs em arquivos individuais (0001 a 0007) |
-| [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas dos testes T3 (zero perda), T6 (isolamento), T8 (autenticação) e T9 (alerta de surto) |
-| [`docs/contratos/`](docs/contratos/) | Contrato da notificação: API de envio, evento no RabbitMQ e obrigações dos consumidores |
+| [`docs/entrega-3/entrega-3.md`](docs/entrega-3/entrega-3.md) | **Ponto de partida do Projeto 03.** Documento consolidado: arquitetura implementada, os cinco padrões e como são demonstrados, ADRs, testes T1–T11, observabilidade, segurança, divisão do trabalho e limitações |
+| [`docs/adr/`](docs/adr/) | ADRs 0001 a 0011 em arquivos individuais, com contexto, alternativas, consequências e relação com a implementação |
+| [`docs/c4/`](docs/c4/) | Diagramas C4 níveis 1 (contexto) e 2 (containers), atualizados com tudo o que foi implementado |
 | [`docs/trade-offs.md`](docs/trade-offs.md) | Tabela consolidada das decisões: ganho, custo e quando mudaríamos |
-| [`services/alerts/`](services/alerts/README.md) | Serviço de Alertas: retry, DLQ, limiares, tabelas e métricas |
+| [`docs/testes/plano.md`](docs/testes/plano.md) | Plano de testes: metas, ferramentas e forma de execução de T1 a T11 |
+| [`docs/testes/resultados.md`](docs/testes/resultados.md) | Resultados de T1 a T11 (carga, resiliência e integração): meta, resultado, análise e link para a saída bruta |
+| [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas de cada execução, com data, commit, máquina e comando, e capturas dos painéis do Grafana |
+| [`tests/README.md`](tests/README.md) | Como executar cada teste de integração, carga (k6) e resiliência |
+| [`docs/contratos/`](docs/contratos/) | Contrato da notificação: API de envio, evento no RabbitMQ e obrigações dos consumidores |
+| [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e situação de cada item da arquitetura |
+| [`services/ingestion/`](services/ingestion/README.md), [`services/aggregation/`](services/aggregation/README.md), [`services/alerts/`](services/alerts/README.md) | READMEs dos serviços: endpoints, configuração, fluxo e métricas |
+| [`infra/rabbitmq/`](infra/rabbitmq/README.md) | Topologia do RabbitMQ: exchange, filas, retry e DLQ |
+| [`simulator/`](simulator/README.md) | Simulador de unidades de saúde: cenários e opções |
+| [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md) | Registro histórico do Projeto 02: C4, ADRs, stack, padrões, setup, divisão de responsabilidades e uso de IA |
 
 ## Como executar
 
