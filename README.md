@@ -334,14 +334,57 @@ Mais detalhes do Projeto 02 na seção 7 do [`docs/entrega-2/entrega-2.2.md`](do
 
 **Projeto 03**
 
-Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatro itens exigidos pelo enunciado: ferramentas, onde atuaram, como foram orientadas e avaliação honesta. A consolidação desta seção é do João Victor, até 09/12/2026. A declaração da Frente 1 continua pendente de confirmação pela integrante responsável; ela não foi inferida nesta revisão.
+Cada integrante registra abaixo o uso de IA na sua frente de trabalho, nos quatro itens exigidos pelo enunciado: ferramentas, onde atuaram, como foram orientadas e avaliação honesta.
 
 ### Frente 1 — Ana Clara: contrato, Ingestão e simulador
 
-- **Ferramentas:** _Pendente de declaração da integrante responsável._
-- **Onde atuou:** _Pendente de declaração da integrante responsável._
-- **Como foi orientada:** _Pendente de declaração da integrante responsável._
-- **Avaliação honesta (o que funcionou, o que precisou ser corrigido, o que foi descartado):** _Pendente de declaração da integrante responsável._
+- **Ferramentas:** Claude Code (Anthropic), com o modelo Claude Opus 5.5, na extensão do VS Code, numa única sessão de agente, sem subagentes, usada pela Ana Clara.
+- **Onde atuou:**
+  - **planejamento:**
+    - a primeira versão do plano da equipe para o Projeto 03, com o escopo, as decisões em aberto e a divisão do trabalho entre as cinco frentes;
+    - a revisão desse plano, para mostrar o que já estava pronto e deixar claras as atribuições de cada integrante;
+    - a análise das partes de que as outras dependiam, que levou a Frente 1 a começar antes pelo contrato do evento;
+  - **pesquisa:** a comparação entre Kong e Traefik para o API Gateway;
+  - **geração de código:**
+    - o contrato da notificação (`docs/contratos/`): os modelos Pydantic, os esquemas JSON gerados a partir deles e o cálculo da semana epidemiológica;
+    - o Serviço de Ingestão (`services/ingestion`): validação, idempotência no Redis, publicação com confirmação do broker, `/ready`, `/metrics` e logs em JSON;
+    - o simulador de unidades de saúde (`simulator/`), com os 5 cenários;
+    - no Compose, a ligação da Ingestão ao Redis e o simulador no perfil `demo`; no CI, o simulador na matriz de lint e testes;
+  - **testes:**
+    - os testes unitários da Ingestão (57) e do simulador (25);
+    - o teste de integração T4;
+    - o script k6 do T1;
+  - **execução e diagnóstico:** subida do ambiente no Docker, execução dos testes de integração e dos cenários do simulador, e uma prévia do T1;
+  - **redação:**
+    - os ADRs 0005 (Kong) e 0006 (idempotência) e o documento do contrato;
+    - os READMEs da Ingestão, do simulador e dos testes;
+    - as atualizações do C4 nível 2 e do `stack.md`, e a correção dos links da entrega 2.
+- **Como foi orientada:**
+  - **contexto:** a Ana Clara deu ao agente o enunciado do projeto, com os trechos de entregáveis, formato da apresentação e critérios de avaliação destacados, e o repositório com a entrega 2 já na `main`;
+  - **instruções:**
+    - escrever um plano do Projeto 03 que dividisse o trabalho de forma igualitária entre os cinco integrantes;
+    - fazer toda a parte da Frente 1 numa branch própria (`feature/p3-contrato-evento`);
+    - rodar os testes no Docker antes de considerar o trabalho pronto;
+  - **decisões da integrante:** a Ana Clara aceitou a recomendação do Kong, separou ela mesma os ADRs em arquivos e retirou o template de PR com o campo de uso de IA, trocando-o pela declaração consolidada neste README.
+- **Avaliação honesta:**
+  - **O que funcionou:**
+    - o contrato ficou pronto antes das outras frentes e serviu de base para os Alertas e a Agregação; um teste falha se o código e os esquemas JSON divergirem;
+    - os testes unitários passaram, e os 4 testes de integração passaram contra RabbitMQ e Redis reais;
+    - com uma fila temporária ligada à exchange, os cenários do simulador receberam as respostas esperadas (`200` nos reenvios, `422` nas inválidas), e o número de eventos publicados bateu com o de aceitos (130 de 130 e 120 de 120).
+  - **O que precisou ser corrigido:**
+    - **RabbitMQ que não subia:** o primeiro `docker compose up` falhou com `eacces`. O healthcheck rodava como `root` e criava o `.erlang.cookie` com o dono errado. O defeito era anterior à Frente 1 e afetava toda a equipe; o healthcheck passou a rodar como o usuário `rabbitmq`.
+    - **reenvio antes do original:** como o simulador envia em paralelo, um reenvio podia chegar à Ingestão antes do original, e o relatório trocava os dois. O reenvio passou a sair só depois que a tentativa anterior termina, como numa unidade real. Um teste novo falha na versão antiga e passa na corrigida.
+    - **teste dependente de `docs/`:** um teste da Ingestão procurava `docs/contratos`, que não vai para a imagem, e quebrava dentro do contêiner. Passou a ser pulado nesse caso.
+    - **saída inventada:** a primeira versão do README do simulador trazia um exemplo de saída com latências inventadas pelo agente. O próprio agente apontou o problema e trocou o exemplo por uma execução real do cenário `duplicadas`.
+    - **links quebrados:** a mudança do `entrega-2.2.md` para `docs/entrega-2/` quebrou os links do README e 9 links internos do documento; todos foram corrigidos.
+  - **O que foi descartado:**
+    - o Traefik como Gateway, em favor do Kong (ADR 0005);
+    - na idempotência, as alternativas registradas no ADR 0006: só nos consumidores, só no Redis, tabela de IDs consultada pela Ingestão, Redis em modo *fail-closed*, um único estado gravado antes de publicar e deduplicação pelo conteúdo;
+    - o template de PR com o campo de uso de IA.
+  - **Limitações reconhecidas:**
+    - a prévia do T1 ficou longe da meta de 500 notificações/s com p95 abaixo de 200 ms. Com um processo da Ingestão, chegou a cerca de 270/s, com p95 de 5,0 s; num experimento com 4 processos, fora do repositório, a cerca de 464/s, com p95 de 1,4 s. O k6 e o ambiente dividiram a mesma máquina e a fila temporária não tinha consumidor, por isso a prévia não foi registrada em `docs/testes/`;
+    - o simulador satura por volta de 150 notificações/s, então a carga do T1 fica com o k6;
+    - a verificação do T4 no banco (uma única linha em `casos`) ficou pulada, porque a tabela dependia da Frente 3.
 
 ### Frente 2 — Mateus: mensageria, confiabilidade e Alertas
 
