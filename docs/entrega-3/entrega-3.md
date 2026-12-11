@@ -208,8 +208,8 @@ Cada decisão está em um arquivo próprio em [`docs/adr/`](../adr/), com contex
 |---|---|---|---|
 | Unitário | pytest, com implementações falsas das dependências | CI, um job por componente | Ingestão (59, incluindo 2 pulados), Alertas (43), Consulta (21), simulador (25), Agregação (47) e gerador de tokens (20) |
 | Integração | pytest + httpx + pika + psycopg | CI (modos direto e Gateway) e local | T4, T5, T8 e T9 |
-| Carga | k6 0.54.0 em container, na rede do Compose | Local, máquina registrada em cada saída | T1, T6, T7, T10 |
-| Resiliência | scripts Python em `tests/resilience/` | Local | T3 e T11 executados; resultados registrados |
+| Carga | k6 0.54.0 em container, na rede do Compose | Local (T1, T6, T7, T10) e GitHub Actions (T2, no workflow `testes-agregacao.yml`) | T1, T2, T6, T7, T10 |
+| Resiliência | scripts Python em `tests/resilience/` | T3 local; T11 no GitHub Actions (`testes-agregacao.yml`) | T3 e T11 executados; resultados registrados |
 
 Os comandos de cada teste estão em [`tests/README.md`](../../tests/README.md). O plano está em [`docs/testes/plano.md`](../testes/plano.md) e o registro dos resultados em [`docs/testes/resultados.md`](../testes/resultados.md).
 
@@ -233,7 +233,7 @@ Resumo: dos onze critérios, **T2, T4, T5, T6, T8, T9, T10 e T11 estão aprovado
 
 ### 7.3 Ambiente das medições
 
-As medições rodaram em máquinas diferentes, sempre com o gerador de carga na mesma máquina do ambiente: Apple M5 com Docker de 10 CPUs e 7936 MiB (T3, T5, T9), Intel i5-10300H com 15 GiB (T6, T8), Linux Mint 22.3 (T7, T10), AMD Ryzen 7 5700U com Linux (T1) e GitHub Actions com 4 vCPU (T2, T11). Os números não devem ser comparados entre máquinas. Cada saída bruta registra data, commit e comando.
+As medições rodaram em máquinas diferentes, sempre com o gerador de carga na mesma máquina do ambiente: Apple M5 com Docker de 10 CPUs e 7936 MiB (T3, T5, T9), Intel i5-10300H com 15 GiB (T6, T8), Linux Mint 22.3 (T7, T10), AMD Ryzen 7 5700U com Linux (T1) e GitHub Actions com 4 vCPU (T2, T11). Os números não devem ser comparados entre máquinas. As saídas brutas registram, em geral, o comando e a data; nem todas trazem o commit ou a máquina.
 
 ## 8. Observabilidade
 

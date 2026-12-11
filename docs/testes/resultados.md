@@ -6,8 +6,8 @@ Não são inferidos resultados para testes não executados.
 ## Frente 4
 
 Máquina desta execução: Linux Mint 22.3, kernel 6.8.0-110-generic, Docker Engine
-29.1.3. Commit base: `37cb1cc`; as verificações abaixo incluem alterações ainda
-não commitadas no worktree.
+29.1.3. Commit base: `37cb1cc`; algumas verificações abaixo foram feitas sobre
+alterações que só depois foram commitadas.
 
 | Teste | Resultado | Evidência |
 |---|---|---|
@@ -154,7 +154,7 @@ durante o teste. A saída bruta do k6 registra código 99 e é a fonte de verdad
 para os limiares: os campos `thresholds` do arquivo JSON exportado são
 inconsistentes com esses valores e não foram usados para declarar aprovação.
 
-## Testes existentes de outras equipes
+## Testes existentes de outras frentes
 
 Saídas brutas já versionadas:
 
@@ -169,9 +169,8 @@ Saídas brutas já versionadas:
 - T8: `docs/testes/dados/t8-autenticacao.txt`
 - T9: `docs/testes/dados/t9-surto-simulador.txt`
 
-Testes sem confirmação oficial nesta alteração: T1 já possui execução não
-aprovada registrada nesta auditoria. T2, T4 no banco, T7 e T10 têm execuções
-registradas abaixo; T11 tem resultado da Frente 3.
+T1, T2, T4 (no banco), T7, T10 e T11 têm execuções registradas neste
+documento.
 
 ## Consolidação da frente de testes
 

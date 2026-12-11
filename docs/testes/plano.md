@@ -1,7 +1,27 @@
 # Plano de testes da entrega
 
-Este documento consolida os testes previstos no Projeto 03 sem atribuir
-resultados aos testes ainda não executados.
+Este documento reúne as metas de T1 a T11 e detalha como executar os testes
+da Frente 4 (T7, T10 e Grafana → Kong → Consulta). Os comandos de todos os
+testes estão em [`tests/README.md`](../../tests/README.md) e os resultados, com
+análise, em [`resultados.md`](resultados.md).
+
+## Visão geral T1–T11
+
+| Teste | Critério | Meta | Ferramenta e arquivo | Responsável |
+|---|---|---|---|---|
+| T1 | Vazão de ingestão | ≥ 500 notif/s com p95 < 200 ms | k6, `tests/load/ingestao.js` | Ana Clara |
+| T2 | Atraso fim a fim | p95 ≤ 10 s | Python e k6, `tests/resilience/t2_atraso_fim_a_fim.py` e GitHub Actions (`testes-agregacao.yml`) | João Victor |
+| T3 | Zero perda | Contagem gravada = total aceito | Python, `tests/resilience/t3_zero_perda.py` | Mateus |
+| T4 | Idempotência | Reenvio não duplica | pytest, `tests/integration/` | Ana Clara |
+| T5 | Inválidas na DLQ | 100% na DLQ | pytest, `tests/integration/` | Mateus |
+| T6 | Isolamento por unidade | Abusiva recebe 429; demais mantêm p95 | k6, `tests/load/isolamento.js` | Icaro |
+| T7 | Leitura do painel | 100 req/s e p95 < 100 ms | k6, `tests/load/consulta.js` | Gleice |
+| T8 | Autenticação | Sem token ou token inválido → 401 | pytest, `tests/integration/` | Icaro |
+| T9 | Alerta de surto | Alerta único ao atingir o limiar | pytest e simulador, `tests/integration/` | Mateus |
+| T10 | Cache-aside | 2ª chamada `HIT`; sem Redis ainda `200` | k6, `tests/load/cache-aside.js` | Gleice |
+| T11 | Retry transitório | Processada após o PostgreSQL voltar, sem ir à DLQ | Python, `tests/resilience/t11_retry_transitorio.py` e GitHub Actions (`testes-agregacao.yml`) | João Victor |
+
+As metas e os responsáveis seguem a [seção 7.2 do entrega-3](../entrega-3/entrega-3.md). O detalhamento a seguir cobre só os testes da Frente 4.
 
 ## Testes da Frente 4
 
@@ -43,6 +63,6 @@ sem dados quando não há eventos correspondentes no período selecionado.
 
 ## Testes dos demais integrantes
 
-T1–T6 e T8–T11 permanecem sob a responsabilidade definida na especificação.
-Os resultados já existentes estão em `docs/testes/dados/`. Este arquivo não
-substitui nem atribui resultados que ainda não foram executados.
+Os demais testes (T2 a T6, T8, T9 e T11) têm os comandos em
+[`tests/README.md`](../../tests/README.md). Os resultados estão em
+[`resultados.md`](resultados.md) e as saídas brutas em `docs/testes/dados/`.
