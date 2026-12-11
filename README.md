@@ -3,8 +3,8 @@
 Sistema distribuído, orientado a eventos, para receber notificações de agravos (dengue, chikungunya, síndrome gripal) de várias unidades de saúde e agregá-las por região e semana epidemiológica em painéis quase em tempo real.
 
 > **Disciplina:** Engenharia de Sistemas Distribuídos (2026.2), UFPB
-> **Entrega atual:** Projeto 03 (11/12/2026), código funcional com testes e documentação final, em andamento.
-> **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão, o Serviço de Alertas e a infraestrutura (RabbitMQ com filas, retry e DLQ; PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T4, T5, T8 e T9), de resiliência (T3) e de carga (T1 e T6). O Serviço de Agregação grava os casos de forma idempotente e mantém as Materialized Views por bairro e município (refresh concorrente a cada 3 s), e o Serviço de Consulta expõe as leituras com cache-aside no Redis.
+> **Entrega atual:** Projeto 03 (11/12/2026), código funcional com testes e documentação final, entregue.
+> **Status:** o Docker Compose sobe o Gateway (Kong, com JWT, ACL e rate limiting), o Serviço de Ingestão, o Serviço de Alertas e a infraestrutura (RabbitMQ com filas, retry e DLQ; PostgreSQL e Redis). O simulador de unidades e o contrato da notificação estão implementados, e há testes de integração (T2, T4, T5, T8, T9 e T11), de resiliência (T3), de carga (T1, T6 e T7) e de cache (T10), com resultados de T1 a T11 em [docs/testes/resultados.md](docs/testes/resultados.md). O Serviço de Agregação grava os casos de forma idempotente e mantém as Materialized Views por bairro e município (refresh concorrente a cada 3 s), e o Serviço de Consulta expõe as leituras com cache-aside no Redis.
 > **Stack:** veja [docs/stack.md](docs/stack.md) para tecnologias configuradas e instruções locais.
 > **Documentação:** o índice está em [docs/README.md](docs/README.md). A entrega anterior ([entrega-2.2.md](docs/entrega-2/entrega-2.2.md)) é um registro histórico do Projeto 02.
 
@@ -60,7 +60,7 @@ flowchart LR
     PAINEL[Painel] --> GW
 ```
 
-Este diagrama é um resumo do fluxo. Os diagramas C4 (níveis 1 e 2) estão em [`docs/c4/`](docs/c4/) e consolidados no [`docs/entrega-2/entrega-2.2.md`](docs/entrega-2/entrega-2.2.md#1-diagrama-c4); eles detalham a observabilidade por Prometheus e Grafana já incluída no Compose. Os ADRs estão em [`docs/adr/`](docs/adr/).
+Este diagrama é um resumo do fluxo. Os diagramas C4 (níveis 1 e 2) estão em [`docs/c4/`](docs/c4/) e consolidados na [seção 2.1 do `docs/entrega-3/entrega-3.md`](docs/entrega-3/entrega-3.md); eles detalham a observabilidade por Prometheus e Grafana já incluída no Compose. Os ADRs estão em [`docs/adr/`](docs/adr/).
 
 ## Padrões arquiteturais e áreas técnicas
 
@@ -118,7 +118,7 @@ Versões, justificativas e a situação de cada item da arquitetura estão em [d
 | [`docs/trade-offs.md`](docs/trade-offs.md) | Tabela consolidada das decisões: ganho, custo e quando mudaríamos |
 | [`docs/testes/plano.md`](docs/testes/plano.md) | Plano de testes: metas, ferramentas e forma de execução de T1 a T11 |
 | [`docs/testes/resultados.md`](docs/testes/resultados.md) | Resultados de T1 a T11 (carga, resiliência e integração): meta, resultado, análise e link para a saída bruta |
-| [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas de cada execução, com data, commit, máquina e comando, e capturas dos painéis do Grafana |
+| [`docs/testes/dados/`](docs/testes/dados/) | Saídas brutas de cada execução, com, em geral, o comando e a data (alguns também registram a máquina), e capturas dos painéis do Grafana |
 | [`tests/README.md`](tests/README.md) | Como executar cada teste de integração, carga (k6) e resiliência |
 | [`docs/contratos/`](docs/contratos/) | Contrato da notificação: API de envio, evento no RabbitMQ e obrigações dos consumidores |
 | [`docs/stack.md`](docs/stack.md) | Stack configurado, portas, dependências e situação de cada item da arquitetura |
@@ -143,7 +143,7 @@ Na raiz do repositório, crie o `.env` a partir do exemplo:
 cp .env.example .env
 ```
 
-**Troque os segredos do `.env`:** os valores que começam com `troque-...` (`JWT_SEGREDO_MESTRE`, `RABBITMQ_PASS`, `POSTGRES_PASSWORD`) são só exemplos e precisam ser substituídos; o script de tokens recusa o `JWT_SEGREDO_MESTRE` de exemplo. Para gerar um valor aleatório:
+**Troque os segredos do `.env`:** os valores que começam com `troque-...` (`JWT_SEGREDO_MESTRE`, `RABBITMQ_PASS`, `POSTGRES_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`) são só exemplos e precisam ser substituídos; o script de tokens recusa o `JWT_SEGREDO_MESTRE` de exemplo. O `GRAFANA_ADMIN_USER` (padrão `admin`) pode ficar como está. Para gerar um valor aleatório:
 
 ```bash
 python3 -c "import secrets; print(secrets.token_hex(32))"
@@ -157,17 +157,27 @@ python3 scripts/gerar_tokens.py
 
 O script cria `gateway/kong.yml` (consumers, plugins e segredos derivados de `JWT_SEGREDO_MESTRE`) e `gateway/tokens.json` (um JWT por unidade e um para o painel). Os dois contêm segredos e **não devem ser commitados** (já estão no `.gitignore`). Sem eles o Kong não sobe (o Compose acusa que o arquivo não existe).
 
-Os tokens expiram em 30 dias (`--validade-dias`). Antes de uma demonstração, regenere-os e reinicie o Kong para ele reler o `kong.yml`:
+O Grafana consulta a API pelo Gateway com o token do consumer `painel` (datasource Infinity "Consulta", [ADR 0010](docs/adr/0010-fonte-dados-grafana.md)). Copie esse token de `gateway/tokens.json` para o `GRAFANA_QUERY_TOKEN` do `.env`:
 
 ```bash
-python3 scripts/gerar_tokens.py
-docker compose restart kong
+sed -i "s|^GRAFANA_QUERY_TOKEN=.*|GRAFANA_QUERY_TOKEN=$(python3 -c "import json; print(json.load(open('gateway/tokens.json'))['painel'])")|" .env
 ```
+
+Sem esse passo, o painel Vigilância mostra erro 401. O teste de saúde ("Save & test") do datasource "Consulta" no Grafana diz OK mesmo com o token errado, então ele não serve de diagnóstico.
 
 Suba os containers e espere ficarem saudáveis:
 
 ```bash
 docker compose up -d --build --wait
+```
+
+Os tokens expiram em 30 dias (`--validade-dias`). Antes de uma demonstração, com o ambiente no ar, regenere-os, reinicie o Kong para ele reler o `kong.yml` e atualize o token do Grafana. O `docker compose up -d grafana` recria o contêiner e relê o `.env`; o `restart` não relê:
+
+```bash
+python3 scripts/gerar_tokens.py
+docker compose restart kong
+sed -i "s|^GRAFANA_QUERY_TOKEN=.*|GRAFANA_QUERY_TOKEN=$(python3 -c "import json; print(json.load(open('gateway/tokens.json'))['painel'])")|" .env
+docker compose up -d grafana
 ```
 
 ### Enviar uma notificação
@@ -196,6 +206,15 @@ curl -i -X POST http://localhost:8000/api/v1/notificacoes \
 ```
 
 A resposta é `202`. Sem token ou com token inválido, é `401`. Se o RabbitMQ estiver fora do ar, a Ingestão responde `503` de propósito, para a unidade reenviar em vez de a notificação se perder. As filas ligadas à exchange `notificacoes` são criadas pelo serviço `rabbitmq-topologia` antes de a Ingestão subir ([ADR 0007](docs/adr/0007-topologia-retry-dlq.md)).
+
+### Consultar os casos por semana
+
+A leitura também passa pelo Gateway. O token do consumer `painel` dá acesso às rotas de consulta:
+
+```bash
+TOKEN_PAINEL=$(python3 -c "import json; print(json.load(open('gateway/tokens.json'))['painel'])")
+curl -s http://localhost:8000/api/v1/casos/semanal -H "Authorization: Bearer $TOKEN_PAINEL"
+```
 
 ### Ver os alertas disparados
 
@@ -231,7 +250,7 @@ docker compose --profile demo run --rm simulator --tokens /gateway/tokens.json -
 
 As demais portas (Ingestão, Agregação, Alertas, Consulta, AMQP, PostgreSQL, Redis, métricas do Kong) ficam só na rede interna do Compose.
 
-O `docker-compose.dev.yml` re-publica portas internas (5672, 5432, 6379, a Ingestão direta em 8001 e o `/ready` e `/metrics` do Serviço de Alertas em 8003) para depuração e testes. **Não use na demonstração:** a porta 8001 acessa a Ingestão sem o Gateway e permite falsificar o cabeçalho `X-Consumer-Username`.
+O `docker-compose.dev.yml` re-publica portas internas (5672, 5432, 6379, a Ingestão direta em 8001 e o `/ready` e `/metrics` da Agregação em 8002 e do Serviço de Alertas em 8003, além da Consulta direta em 8004) para depuração e testes. **Não use na demonstração:** a porta 8001 acessa a Ingestão sem o Gateway e permite falsificar o cabeçalho `X-Consumer-Username`.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait
@@ -243,7 +262,7 @@ Acesse [http://localhost:15672](http://localhost:15672/) no navegador, com o `RA
 
 ### Rodar os testes
 
-Os testes de integração (T4, T5, T8 e T9), de resiliência (T3, que derruba um contêiner durante a carga) e de carga (T1 e T6, com k6) ficam em `tests/` e estão descritos em [`tests/README.md`](tests/README.md), com os comandos de cada um.
+Os testes de integração (T4, T5, T8 e T9), de resiliência (T3, que derruba um contêiner durante a carga) e de carga (T1, T6 e T7, com k6) ficam em `tests/`; T2 e T11 rodam no workflow `testes-agregacao.yml` do GitHub Actions e T10 verifica o cache da Consulta. Os comandos estão em [`tests/README.md`](tests/README.md); os do T7 e do T10 estão em [`docs/testes/plano.md`](docs/testes/plano.md).
 
 Os testes unitários de cada serviço rodam localmente com um ambiente virtual:
 
@@ -251,7 +270,7 @@ Os testes unitários de cada serviço rodam localmente com um ambiente virtual:
 python3 -m venv .venv
 source .venv/bin/activate
 
-cd services/ingestion      # ou services/alerts
+cd services/ingestion      # ou services/aggregation, services/alerts, services/query
 pip install -r requirements.txt
 ruff check .
 pytest -q
@@ -268,11 +287,12 @@ docker compose down -v     # para os containers e apaga também o volume (zera o
 
 ```text
 alertasus/
-├── docker-compose.yml           # 8 containers + rabbitmq-topologia (execução única) + simulador (perfil demo)
+├── docker-compose.yml           # 10 serviços de longa duração + rabbitmq-topologia (execução única) + simulador (perfil demo)
 ├── docker-compose.dev.yml       # portas internas para depuração (não usar na demonstração)
 ├── .env.example                 # modelo do .env (segredos não versionados)
 ├── gateway/                     # kong.yml e tokens.json gerados (não versionados)
-├── infra/rabbitmq/              # topologia do RabbitMQ (filas, retry e DLQ)
+├── infra/                       # rabbitmq (topologia), prometheus e grafana
+
 ├── scripts/gerar_tokens.py      # gera kong.yml e os JWT das unidades
 ├── .github/workflows/ci.yml     # pipeline de CI
 ├── services/
@@ -294,7 +314,10 @@ alertasus/
     ├── adr/                     # ADRs, um arquivo por decisão
     ├── contratos/               # contrato da notificação e esquemas JSON
     ├── entrega-2/               # documentação consolidada do Projeto 02
-    ├── testes/dados/            # saídas brutas dos testes (T3, T6, T8 e T9)
+    ├── entrega-3/               # documento consolidado do Projeto 03
+    ├── testes/plano.md          # plano de testes (T1 a T11)
+    ├── testes/resultados.md     # resultados de T1 a T11
+    ├── testes/dados/            # saídas brutas e capturas dos painéis
     ├── stack.md                 # stack configurado e situação dos itens
     └── trade-offs.md            # decisões: ganho, custo e quando mudaríamos
 ```

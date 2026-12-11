@@ -6,7 +6,7 @@
 
 | Documento | Conteúdo |
 |---|---|
-| [`c4/`](c4/) | Diagramas C4: [nível 1 (contexto)](c4/nivel-1-contexto.md) e [nível 2 (containers)](c4/nivel-2-containers.md), com legenda e pontos em aberto |
+| [`c4/`](c4/) | Diagramas C4: [nível 1 (contexto)](c4/nivel-1-contexto.md) e [nível 2 (containers)](c4/nivel-2-containers.md), com legenda e decisões consolidadas |
 | [`adr/`](adr/) | Decisões de arquitetura, um arquivo por decisão, com [índice](adr/README.md) |
 | [`stack.md`](stack.md) | Tecnologias e versões configuradas (incluindo o Gateway Kong 3.9.5), portas, dependências e situação de cada item da arquitetura |
 | [`contratos/`](contratos/) | [Contrato da notificação](contratos/evento-notificacao.md): API de envio, evento no RabbitMQ, obrigações dos consumidores e esquemas JSON |
