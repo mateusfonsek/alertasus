@@ -4,7 +4,7 @@ Cada arquivo desta pasta registra uma decisão de arquitetura do AlertaSUS: o pr
 
 | ADR | Decisão | Status |
 |---|---|---|
-| [0001](0001-microsservicos-cqrs.md) | Microsserviços com CQRS | Aceito; em implementação no Projeto 03 |
+| [0001](0001-microsservicos-cqrs.md) | Microsserviços com CQRS | Aceito; implementado no Projeto 03 |
 | [0002](0002-rabbitmq-fanout-dlq.md) | RabbitMQ com fanout e Dead-Letter Queue | Aceito; implementado no Projeto 03 |
 | [0003](0003-postgresql-redis-materialized-views.md) | PostgreSQL e Redis com Materialized Views | Aceito; implementado no Projeto 03 |
 | [0004](0004-docker-compose-ci.md) | Docker Compose para desenvolvimento e CI | Aceito |
@@ -14,7 +14,7 @@ Cada arquivo desta pasta registra uma decisão de arquitetura do AlertaSUS: o pr
 | [0008](0008-refresh-materialized-views.md) | Atualização das Materialized Views | Aceito; implementado na Agregação |
 | [0009](0009-banco-compartilhado-dono-unico.md) | Banco compartilhado com tabelas de dono único | Aceito; implementado no Projeto 03 |
 | [0010](0010-fonte-dados-grafana.md) | Fonte de dados do Grafana | Aceito; Infinity via Kong/Consulta, PostgreSQL como fallback |
-| [0011](0011-observabilidade-prometheus-grafana.md) | Observabilidade com Prometheus e Grafana | Proposto; containers e provisionamento implementados |
+| [0011](0011-observabilidade-prometheus-grafana.md) | Observabilidade com Prometheus e Grafana | Aceito; implementado |
 
 O status de cada linha resume o campo **Status** do próprio ADR. Quando um ADR mudar, atualize também esta tabela.
 

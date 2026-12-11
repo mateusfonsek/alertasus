@@ -36,6 +36,6 @@
 
 **Relação com a implementação:** Os quatro serviços FastAPI são independentes: cada um tem diretório, `Dockerfile`, `requirements.txt`, testes e job próprio na matriz do CI.
 
-- **Lado de escrita:** a Ingestão recebe as notificações pelo Gateway e publica o evento. A Agregação e os Alertas o consomem de forma assíncrona pela exchange fanout ([ADR 0002](0002-rabbitmq-fanout-dlq.md), [ADR 0007](0007-topologia-retry-dlq.md)). A Ingestão e o Serviço de Alertas estão implementados.
+- **Lado de escrita:** a Ingestão recebe as notificações pelo Gateway e publica o evento. A Agregação e os Alertas o consomem de forma assíncrona pela exchange fanout ([ADR 0002](0002-rabbitmq-fanout-dlq.md), [ADR 0007](0007-topologia-retry-dlq.md)). Os quatro serviços estão implementados.
 - **Separação comprovada:** no T3, o Serviço de Alertas ficou 60 s fora do ar e a Ingestão continuou aceitando notificações (100% de `202`), ou seja, a escrita não depende do processamento.
-- **Lado de leitura:** a Agregação (Frente 3) e o Serviço de Consulta (Frente 4) completam o CQRS. Enquanto não estiverem na `main`, continuam como esqueletos com `/health`.
+- **Lado de leitura:** a Agregação mantém as Materialized Views e o Serviço de Consulta as expõe, com cache-aside no Redis, o que completa o CQRS. Os dois estão implementados.

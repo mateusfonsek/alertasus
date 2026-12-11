@@ -38,9 +38,9 @@
 - o volume do PostgreSQL exige limpeza consciente com `docker compose down -v`;
 - Compose não fornece, sozinho, alta disponibilidade, autoscaling ou observabilidade de produção.
 
-**Relação com a implementação:** O ambiente é iniciado com `docker compose up --build -d --wait`. Ele tem oito containers de longa duração (Gateway Kong, RabbitMQ, PostgreSQL, Redis, Ingestão, Agregação, Alertas e Consulta) e o `rabbitmq-topologia`, que aplica as filas e termina ([ADR 0007](0007-topologia-retry-dlq.md)). O simulador fica no perfil `demo`.
+**Relação com a implementação:** O ambiente é iniciado com `docker compose up --build -d --wait`. Ele tem dez containers de longa duração (Gateway Kong, RabbitMQ, PostgreSQL, Redis, Ingestão, Agregação, Alertas, Consulta, Prometheus e Grafana) e o `rabbitmq-topologia`, que aplica as filas e termina ([ADR 0007](0007-topologia-retry-dlq.md)). O simulador fica no perfil `demo`.
 
-- **Ordem de partida:** os healthchecks usam `rabbitmq-diagnostics`, `pg_isready`, `redis-cli ping`, `kong health` e o `/ready` da Ingestão e dos Alertas. Ingestão, Agregação e Alertas só sobem depois de a topologia ser aplicada (`service_completed_successfully`).
+- **Ordem de partida:** os healthchecks usam `rabbitmq-diagnostics`, `pg_isready`, `redis-cli ping`, `kong health` e o `/ready` da Ingestão, da Agregação, dos Alertas e da Consulta. Ingestão, Agregação e Alertas só sobem depois de a topologia ser aplicada (`service_completed_successfully`).
 - **Volumes:** `pg_data` e `rabbitmq_data` preservam o banco e as filas entre reinicializações.
 - **CI (GitHub Actions):**
   - valida o Compose;

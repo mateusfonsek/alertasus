@@ -10,8 +10,8 @@ flowchart TB
 
     alertasus["<b>AlertaSUS</b><br/>[Sistema de software]<br/><br/>Recebe notificações de agravos em tempo quase real, agrega os casos por região e semana epidemiológica e dispara alertas quando uma região passa de um limiar"]
 
-    unidade -->|"Envia notificações de agravos<br/>[HTTPS/JSON, autenticação JWT]"| alertasus
-    gestor -->|"Consulta painéis de casos e alertas<br/>[HTTPS]"| alertasus
+    unidade -->|"Envia notificações de agravos<br/>[HTTP/JSON, autenticação JWT]"| alertasus
+    gestor -->|"Consulta painéis de casos e alertas<br/>[HTTP]"| alertasus
 
     classDef person fill:#08427b,stroke:#052e56,color:#fff
     classDef system fill:#1168bd,stroke:#0b4884,color:#fff
@@ -31,6 +31,7 @@ flowchart TB
 
 ## Escopo e premissas
 
+- **Sem TLS.** O Gateway escuta HTTP; TLS está fora do escopo do projeto.
 - **Dados sintéticos.** Nenhum sistema real de unidade de saúde é integrado. No projeto, as unidades são representadas pelo **Simulador de unidades de saúde**, que gera notificações sintéticas para a demo e para os testes de carga (aparece no [nível 2](nivel-2-containers.md)).
 - **Os alertas aparecem no painel.** A proposta não prevê envio por e-mail, SMS ou outro canal externo, por isso nenhum sistema de notificação aparece no contexto.
 - **Fora do escopo:** integração com sistemas oficiais (SINAN, e-SUS) e dados identificáveis de pacientes.

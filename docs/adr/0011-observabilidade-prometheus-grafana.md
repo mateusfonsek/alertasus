@@ -30,6 +30,8 @@ O Serviço de Consulta expõe o histograma
 ## Consequências
 
 - Métricas e dashboards podem ser verificados pelo Compose.
-- Métricas individuais da Agregação dependem da implementação da Frente 3.
-- Painéis que usam nomes não confirmados não devem ser tratados como prova até
-  o serviço correspondente implementar sua métrica.
+- As métricas da Agregação (eventos processados, DLQ, duração do processamento,
+  atraso fim a fim e refresh das views) estão implementadas e os painéis usam
+  esses nomes.
+- Painéis sem dados no período selecionado (por exemplo alertas e DLQ sem
+  eventos) não indicam falha do serviço.

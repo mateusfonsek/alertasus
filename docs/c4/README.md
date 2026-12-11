@@ -1,6 +1,6 @@
 # Diagramas C4: AlertaSUS
 
-Diagramas de arquitetura no modelo [C4](https://c4model.com/), níveis 1 e 2, entregues no Projeto 02.
+Diagramas de arquitetura no modelo [C4](https://c4model.com/), níveis 1 e 2, entregues no Projeto 02 e atualizados no Projeto 03 com o que foi implementado.
 
 | Nível | Arquivo | Pergunta que responde |
 |---|---|---|
@@ -20,10 +20,10 @@ Os diagramas seguem as cores usuais do C4.
 | Container do AlertaSUS | Azul-claro |
 | Banco de dados ou broker | Cilindro azul-claro |
 | Sistema ou ferramenta externa | Cinza |
-| Container **planejado**, ainda fora do `docker-compose.yml` | Borda tracejada |
+| Fronteira do sistema AlertaSUS | Borda tracejada |
 
 Cada seta indica o sentido da chamada ou do envio de dados e traz o protocolo entre colchetes, por exemplo `[AMQP]`.
 
 ## Quando atualizar
 
-O Projeto 03 exige "diagrama C4 atualizado". Atualize estes arquivos sempre que um container for adicionado ao `docker-compose.yml`, quando uma tecnologia em aberto for decidida em ADR ou quando um fluxo mudar. Os pontos em aberto estão listados no fim de [nivel-2-containers.md](nivel-2-containers.md#pontos-em-aberto).
+O Projeto 03 exige "diagrama C4 atualizado". Atualize estes arquivos sempre que um container for adicionado ao `docker-compose.yml`, quando uma tecnologia em aberto for decidida em ADR ou quando um fluxo mudar. As decisões consolidadas estão em [nivel-2-containers.md](nivel-2-containers.md#decisões-consolidadas).

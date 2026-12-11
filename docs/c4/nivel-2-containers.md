@@ -29,12 +29,12 @@ flowchart TB
 
         painel["<b>Painel</b><br/>[Grafana]<br/><br/>Gráficos de casos por região e semana; lista de alertas"]
 
-        prometheus[("<b>Métricas</b><br/>[Prometheus]<br/><br/>Coleta /metrics dos 4 serviços: vazão, latência e tamanho das filas")]
+        prometheus[("<b>Métricas</b><br/>[Prometheus]<br/><br/>Coleta /metrics dos 4 serviços, do RabbitMQ e do Kong: vazão, latência e tamanho das filas")]
     end
 
     %% Entrada de notificações (lado de escrita)
-    unidade -->|"Envia notificações<br/>[HTTPS/JSON + JWT]"| gateway
-    simulador -->|"Envia notificações sintéticas<br/>[HTTPS/JSON + JWT]"| gateway
+    unidade -->|"Envia notificações<br/>[HTTP/JSON + JWT]"| gateway
+    simulador -->|"Envia notificações sintéticas<br/>[HTTP/JSON + JWT]"| gateway
     gateway -->|"Encaminha POST de notificação<br/>[HTTP/JSON]"| ingestion
     ingestion -->|"Reserva o ID da notificação<br/>[RESP]"| redis
     ingestion -->|"Publica evento de notificação<br/>[AMQP]"| broker
@@ -46,7 +46,7 @@ flowchart TB
     alerts -->|"Grava alertas disparados<br/>[SQL]"| postgres
 
     %% Leitura (lado de consulta)
-    gestor -->|"Visualiza painéis<br/>[HTTPS]"| painel
+    gestor -->|"Visualiza painéis<br/>[HTTP]"| painel
     painel -->|"Consulta agregações e alertas<br/>[HTTP/JSON]"| gateway
     gateway -->|"Encaminha GET de consulta<br/>[HTTP/JSON]"| query
     query -->|"Lê e grava respostas em cache<br/>[RESP]"| redis
@@ -70,7 +70,7 @@ flowchart TB
     style alertasus fill:transparent,stroke:#1168bd,stroke-width:2px,stroke-dasharray:3 3
 ```
 
-Bordas tracejadas representam dependências externas e não alterações previstas no Compose. O Gateway é o único container com porta de tráfego da API publicada no host (8000); os demais serviços só são alcançáveis pela rede interna do Compose. Grafana publica a porta 3000 e Prometheus é interno. Setas pontilhadas são tráfego de observabilidade.
+A borda tracejada delimita o sistema AlertaSUS. O Kong escuta HTTP na porta 8000; TLS está fora do escopo do projeto. O Gateway é o único container com porta de tráfego da API publicada no host (8000); os demais serviços só são alcançáveis pela rede interna do Compose. Grafana publica a porta 3000 e Prometheus é interno. Setas pontilhadas são tráfego de observabilidade.
 
 ## Containers
 
@@ -85,7 +85,7 @@ Bordas tracejadas representam dependências externas e não alterações previst
 | Serviço de Consulta | Python 3.12, FastAPI | API de leitura do painel. Só lê as views agregadas, com cache-aside no Redis. | interna (8004 no modo dev) | Implementado |
 | Cache | Redis 7 | Guarda respostas de consulta com TTL curto para aliviar o Postgres e os IDs de notificações já vistas pela Ingestão ([ADR 0006](../adr/0006-idempotencia-notificacoes.md)). | interna | No compose |
 | Painel | Grafana 11.6.11 + Infinity | Interface da vigilância: casos por região e semana, alertas e métricas técnicas. | 3000 | Implementado |
-| Métricas | Prometheus 2.55.1 | Coleta métricas dos 4 serviços, RabbitMQ e Kong. | interna | Implementado |
+| Métricas | Prometheus 2.55.1 | Coleta métricas dos 4 serviços, do RabbitMQ e do Kong. | interna | Implementado |
 | Simulador de unidades | Python / k6 | Fora da fronteira do sistema. Faz o papel das unidades de saúde na demo ([`simulator/`](../../simulator/)) e nos testes de carga ([`tests/load/`](../../tests/load/)). | — | Implementado (perfil `demo` do compose; entra pelo Gateway) |
 
 ## Fluxos principais
